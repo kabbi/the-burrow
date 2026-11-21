@@ -1,0 +1,162 @@
+[
+  {
+    "file": "porthole_0.jpg",
+    "variant": "porthole",
+    "id": 1825,
+    "label_mm": 12,
+    "px_per_mm": 32,
+    "reference_decode": 1825
+  },
+  {
+    "file": "porthole_1.jpg",
+    "variant": "porthole",
+    "id": 9196,
+    "label_mm": 12,
+    "px_per_mm": 32,
+    "reference_decode": 9196
+  },
+  {
+    "file": "porthole_2.jpg",
+    "variant": "porthole",
+    "id": 3528,
+    "label_mm": 24,
+    "px_per_mm": 12,
+    "reference_decode": 3528
+  },
+  {
+    "file": "porthole_3.jpg",
+    "variant": "porthole",
+    "id": 5926,
+    "label_mm": 12,
+    "px_per_mm": 32,
+    "reference_decode": 5926
+  },
+  {
+    "file": "tumbler_0.jpg",
+    "variant": "tumbler",
+    "id": 6066,
+    "label_mm": 24,
+    "px_per_mm": 12,
+    "reference_decode": 6066
+  },
+  {
+    "file": "tumbler_1.jpg",
+    "variant": "tumbler",
+    "id": 5314,
+    "label_mm": 12,
+    "px_per_mm": 12,
+    "reference_decode": 5314
+  },
+  {
+    "file": "tumbler_2.jpg",
+    "variant": "tumbler",
+    "id": 2341,
+    "label_mm": 24,
+    "px_per_mm": 12,
+    "reference_decode": 2341
+  },
+  {
+    "file": "tumbler_3.jpg",
+    "variant": "tumbler",
+    "id": 772,
+    "label_mm": 12,
+    "px_per_mm": 12,
+    "reference_decode": 772
+  },
+  {
+    "file": "corona_0.jpg",
+    "variant": "corona",
+    "id": 1877,
+    "label_mm": 24,
+    "px_per_mm": 32,
+    "reference_decode": 1877
+  },
+  {
+    "file": "corona_1.jpg",
+    "variant": "corona",
+    "id": 4890,
+    "label_mm": 12,
+    "px_per_mm": 12,
+    "reference_decode": 4890
+  },
+  {
+    "file": "corona_2.jpg",
+    "variant": "corona",
+    "id": 3924,
+    "label_mm": 12,
+    "px_per_mm": 12,
+    "reference_decode": 3924
+  },
+  {
+    "file": "corona_3.jpg",
+    "variant": "corona",
+    "id": 4343,
+    "label_mm": 24,
+    "px_per_mm": 12,
+    "reference_decode": 4343
+  },
+  {
+    "file": "seedhead_0.jpg",
+    "variant": "seedhead",
+    "id": 3682,
+    "label_mm": 12,
+    "px_per_mm": 20,
+    "reference_decode": 3682
+  },
+  {
+    "file": "seedhead_1.jpg",
+    "variant": "seedhead",
+    "id": 4563,
+    "label_mm": 24,
+    "px_per_mm": 12,
+    "reference_decode": 4563
+  },
+  {
+    "file": "seedhead_2.jpg",
+    "variant": "seedhead",
+    "id": 6940,
+    "label_mm": 24,
+    "px_per_mm": 20,
+    "reference_decode": 6940
+  },
+  {
+    "file": "seedhead_3.jpg",
+    "variant": "seedhead",
+    "id": 2297,
+    "label_mm": 24,
+    "px_per_mm": 12,
+    "reference_decode": 2297
+  },
+  {
+    "file": "encoder_0.jpg",
+    "variant": "encoder",
+    "id": 3873,
+    "label_mm": 12,
+    "px_per_mm": 20,
+    "reference_decode": 3873
+  },
+  {
+    "file": "encoder_1.jpg",
+    "variant": "encoder",
+    "id": 9106,
+    "label_mm": 24,
+    "px_per_mm": 12,
+    "reference_decode": 9106
+  },
+  {
+    "file": "encoder_2.jpg",
+    "variant": "encoder",
+    "id": 932,
+    "label_mm": 12,
+    "px_per_mm": 12,
+    "reference_decode": 932
+  },
+  {
+    "file": "encoder_3.jpg",
+    "variant": "encoder",
+    "id": 4273,
+    "label_mm": 12,
+    "px_per_mm": 32,
+    "reference_decode": 4273
+  }
+]
