@@ -28,6 +28,7 @@ import { System } from "./pages/System.tsx";
 import { Account } from "./pages/Account.tsx";
 import { AuthGate } from "./components/SignIn.tsx";
 import { TerminalPage } from "./pages/Terminal.tsx";
+import { Scan } from "./pages/Scan.tsx";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: true, retry: 1 } },
@@ -57,6 +58,7 @@ const router = createBrowserRouter([
           { path: "api", element: <Api /> },
           { path: "ai", element: <AiLog /> },
           { path: "system", element: <System /> },
+          { path: "scan", element: <Scan /> },
         ],
       },
       // Old addresses (before D-027).

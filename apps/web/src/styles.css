@@ -1979,3 +1979,66 @@ a.job:hover .job-go {
     display: flex;
   }
 }
+
+/* ---------------------------------------------------------------- round code scanner (D-041) */
+.scan .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.scan-view {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--ink);
+  outline: 3px solid transparent;
+  transition: outline-color 0.15s;
+}
+.scan-view.hit {
+  outline-color: var(--ok);
+}
+.scan-view video,
+.scan-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scan-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 480px;
+  margin-top: 12px;
+}
+.scan-zoom input {
+  flex: 1;
+}
+.scan-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 92px;
+  margin-bottom: 12px;
+}
+.scan-id {
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ok-ink);
+}
+.scan-id.stale {
+  color: var(--ink-2);
+}
+.scan-error {
+  color: var(--bad);
+}
+.scan-photo {
+  margin-top: 12px;
+}
