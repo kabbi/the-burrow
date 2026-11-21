@@ -814,3 +814,23 @@ first, any later tag edit silently swapped it, and removing one removed both.
   top-level tag, and re-saving names never swaps a tag for its namesake.
 - The web picker and the TUI send IDs for existing tags and a name only for a new one. The picker no
   longer hides a tag because the thing has another one with the same name; its hint shows the path.
+
+## D-041 · Round codes: an experimental scanner, OpenCV.js in a worker (2026-11-21)
+
+Round label codes were designed on the label canvas: five looks (Porthole, Tumbler, Corona,
+Seedhead, Encoder) sharing one locator (ring + keystone tooth at 12 o'clock) and one 36-bit payload
+(16-bit ID, RS(9,4) over GF(16), LFSR-whitened). The Python reference kit is in
+`docs/roundcodes-kit/` and is the source of truth for every constant.
+
+- **Workshop › Experiments › Round code scanner** (`/workshop/scan`): the camera, a chip per look
+  (or "Any"), and the ID it reads. Nothing else happens with the ID yet. "Read a photo instead"
+  decodes a picked image (works over plain http, where the camera doesn't).
+- **Stack: OpenCV.js (`@techstark/opencv-js` 4.12, WASM inlined) in a web worker.** The reference
+  decoder is adaptive threshold → contours → `fitEllipse` → affine warp → box blurs, so a 1:1 port
+  keeps the bench's numbers. A hand-written JS pipeline would be smaller but a different decoder
+  that needs re-validating. The worker chunk is ~11 MB (loaded only on that page, then cached).
+- `src/scan/payload.ts` and `src/scan/roundcodes.ts` port `burrowcodes.py` / `roundcodes.py` and
+  take any OpenCV instance, so vitest runs them in Node against the kit's vectors, renders and
+  photos (`apps/web/test/fixtures/roundcodes`).
+- Camera frames: centre square, at most 960 px, one frame in flight at a time.
+- The prod URL scheme for codes (`/b/<id>`) isn't built; codes carry only the ID.

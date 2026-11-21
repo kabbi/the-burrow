@@ -132,6 +132,9 @@ on phones (≤ 720 px); Workshop pages share a side nav.
   `ModelViewer`: three.js, lazy-loaded; also renders posters for models.
 - `TagEditor` (chips, autocomplete, create, confirm AI tags), `Relations` (typed links both ways),
   `ThingSearch` (shared finder).
+- `scan/` (D-041, experimental): round code payload + decoder (a port of `docs/roundcodes-kit`),
+  run by OpenCV.js in `scan.worker.ts`; `pages/Scan.tsx` is the camera page (Workshop ›
+  Experiments). Tests in `test/` run the same decoder in Node against the kit's fixtures.
 - API page (`/integrations`): tokens, and the reference rendered from `/api/v1/openapi.json`.
 - Pages: Places (tree with counts, drag to move, D-016; or Finder-style columns, D-021), Schema (kinds, fields, link types),
   Tags (tree), Database (D-009). `PathView` shows spots and folds long paths on cards.

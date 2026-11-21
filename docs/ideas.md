@@ -184,3 +184,12 @@ Loosely ordered. ✓ = done in some form.
 - Copy (OSC 52) inside ghostty-web, and links (OSC 8) opening in a new tab.
 - `bun build --compile` binaries for Linux/macOS, so `burrow` runs without the repo.
 - A "Needs" job flow like Tidy up's (one job at a time, with its single action).
+
+## Round codes (D-041), after the PoC
+
+- Try real prints (Ø12, Ø24) with a real phone; close focus, glare and motion blur aren't modelled.
+- Open `/t/<id>` on a read; a `/b/<id>` short URL for codes and NFC.
+- A variant marker, or test "Any" for cross-look false reads at scale.
+- Homography from ring + keystone for steep tilt; keep going through candidates to read a shelf.
+- If 11 MB is too much: a pure-TS pipeline (integral-image threshold, contour trace, direct
+  ellipse fit), validated against the same fixtures.

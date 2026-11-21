@@ -312,3 +312,17 @@ matches your own shell's command line.
   "PCB › 13×" and "0×"). Picking the top-level one attached it (before: the PCB one); the PCB one
   stayed offered and could be added too; × on one left the other; adding "warm" kept both right.
   Test thing and tags archived afterwards.
+
+## 2026-11-21 · Round code scanner (D-041), dev
+
+- Payload: all 9 kit vectors (codeword, drawn bits) match; one-nibble fixes and the 9999 cap hold.
+- Decoder in Node (OpenCV.js 4.12): all 10 kit renders and all 20 simulated photos read. Porthole
+  at Ø12 needs the alignment search, in the Python reference too (the spec said renders need no
+  search; not true for Porthole). Reading each photo as every other look: no wrong IDs.
+- The 25 SVGs on the canvas's Round codes artboard (B-0329…0332, 0334 in each look), rasterised at
+  300 px: all read on the first try, own look and "Any".
+- Browser (agent-browser, Chrome fake camera fed a kit photo): ~12–15 frames/s, 55–75 ms a frame
+  on the unminified dev build, desktop CPU. Photo upload reads the kit photos too.
+- Gotcha: the Emscripten module has a `then`; resolving a promise with it hangs forever. The
+  worker resolves `{ cv }` instead. (Node tests didn't catch it: they never resolve with it.)
+- Not tried yet: a real phone, real prints. The camera needs https (prod, or localhost).
