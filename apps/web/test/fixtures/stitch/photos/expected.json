@@ -1,0 +1,122 @@
+[
+  {
+    "file": "stitch_00.jpg",
+    "id": 5235,
+    "label_mm": [24, 12],
+    "dpi": 300,
+    "px_per_mm": 32,
+    "reference_decode": 5235
+  },
+  {
+    "file": "stitch_01.jpg",
+    "id": 3932,
+    "label_mm": [62, 29],
+    "dpi": 300,
+    "px_per_mm": 12,
+    "reference_decode": 3932
+  },
+  {
+    "file": "stitch_02.jpg",
+    "id": 4121,
+    "label_mm": [62, 29],
+    "dpi": 300,
+    "px_per_mm": 20,
+    "reference_decode": 4121
+  },
+  {
+    "file": "stitch_03.jpg",
+    "id": 7495,
+    "label_mm": [50, 24],
+    "dpi": 300,
+    "px_per_mm": 12,
+    "reference_decode": 7495
+  },
+  {
+    "file": "stitch_04.jpg",
+    "id": 1908,
+    "label_mm": [62, 29],
+    "dpi": 300,
+    "px_per_mm": 20,
+    "reference_decode": 1908
+  },
+  {
+    "file": "stitch_05.jpg",
+    "id": 9430,
+    "label_mm": [24, 12],
+    "dpi": 300,
+    "px_per_mm": 12,
+    "reference_decode": 9430
+  },
+  {
+    "file": "stitch_06.jpg",
+    "id": 3751,
+    "label_mm": [62, 29],
+    "dpi": 300,
+    "px_per_mm": 12,
+    "reference_decode": 3751
+  },
+  {
+    "file": "stitch_07.jpg",
+    "id": 6586,
+    "label_mm": [62, 29],
+    "dpi": 300,
+    "px_per_mm": 20,
+    "reference_decode": 6586
+  },
+  {
+    "file": "stitch_08.jpg",
+    "id": 3275,
+    "label_mm": [50, 24],
+    "dpi": 300,
+    "px_per_mm": 20,
+    "reference_decode": 3275
+  },
+  {
+    "file": "stitch_09.jpg",
+    "id": 7499,
+    "label_mm": [50, 24],
+    "dpi": 300,
+    "px_per_mm": 12,
+    "reference_decode": 7499
+  },
+  {
+    "file": "stitch_10.jpg",
+    "id": 4366,
+    "label_mm": [24, 12],
+    "dpi": 300,
+    "px_per_mm": 20,
+    "reference_decode": 4366
+  },
+  {
+    "file": "stitch_11.jpg",
+    "id": 4061,
+    "label_mm": [36, 12],
+    "dpi": 180,
+    "px_per_mm": 12,
+    "reference_decode": 4061
+  },
+  {
+    "file": "stitch_12.jpg",
+    "id": 8943,
+    "label_mm": [36, 12],
+    "dpi": 300,
+    "px_per_mm": 12,
+    "reference_decode": 8943
+  },
+  {
+    "file": "stitch_13.jpg",
+    "id": 6397,
+    "label_mm": [62, 29],
+    "dpi": 300,
+    "px_per_mm": 12,
+    "reference_decode": 6397
+  },
+  {
+    "file": "stitch_14.jpg",
+    "id": 420,
+    "label_mm": [24, 12],
+    "dpi": 300,
+    "px_per_mm": 32,
+    "reference_decode": 420
+  }
+]

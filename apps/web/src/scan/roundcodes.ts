@@ -162,6 +162,15 @@ function percentile(v: number[], q: number): number {
  * Candidates go largest first; the first that decodes wins. Null when nothing reads.
  */
 export function decodeRound(cv: OpenCV, gray: CV.Mat, variants: readonly Variant[]): Found | null {
+  return decodeRounds(cv, gray, variants, false)[0] ?? null;
+}
+
+/**
+ * Like decodeRound, but with `all` it keeps going through every candidate and returns each code it
+ * reads once (by ID), largest first. A candidate inside a code already read (its inner rings, the
+ * keystone) is skipped.
+ */
+export function decodeRounds(cv: OpenCV, gray: CV.Mat, variants: readonly Variant[], all: boolean): Found[] {
   const th = binarize(cv, gray);
   const contours = new cv.MatVector();
   const hierarchy = new cv.Mat();
@@ -174,19 +183,27 @@ export function decodeRound(cv: OpenCV, gray: CV.Mat, variants: readonly Variant
     cands.push({ c, A: cv.contourArea(c) });
   }
   cands.sort((a, b) => b.A - a.A);
+  const found: Found[] = [];
   try {
-    for (const { c, A } of cands.slice(0, 14)) {
+    // Each code brings a few contours of its own (ring edges, data marks), so look deeper for many.
+    for (const { c, A } of cands.slice(0, all ? 80 : 14)) {
       if (A < 250 || c.rows < 24) continue;
       const P = cv.arcLength(c, true);
       if ((4 * Math.PI * A) / (P * P) < 0.72) continue;
       const e = cv.fitEllipse(c);
       const [cx, cy, d1, d2] = [e.center.x, e.center.y, e.size.width, e.size.height];
       if (Math.min(d1, d2) / Math.max(d1, d2) < 0.72) continue;
+      const inside = found.some(
+        ({ ellipse: f }) => Math.hypot(cx - f.cx, cy - f.cy) < Math.max(f.d1, f.d2) / 2,
+      );
+      if (inside) continue;
       const ellipse = { cx, cy, d1, d2, angle: e.angle };
       const got = readCandidate(cv, gray, ellipse, variants);
-      if (got) return { ...got, ellipse };
+      if (!got) continue;
+      if (!found.some((f) => f.id === got.id)) found.push({ ...got, ellipse });
+      if (!all) break;
     }
-    return null;
+    return found;
   } finally {
     for (const { c } of cands) c.delete();
     contours.delete();

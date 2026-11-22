@@ -10,3 +10,10 @@
 
 Requires Python 3, numpy, opencv-python, Pillow.
 Quick check: `python3 -c "import cv2, roundcodes as rc; print(rc.decode(cv2.imread('photos/porthole_0.jpg', 0), 'porthole'))"`
+
+## v2: Stitch (code in the label border)
+
+- `bordercodes.py` Stitch (and Morse) encoder, label rendering and reference decoder: `decode(gray, 'stitch', (36, 12))`.
+- `experimental.py` shape helpers used by `bordercodes.py` (needs scipy).
+- `stitch/renders/` ideal 300 dpi rasters of B-0334 at every preset size.
+- `stitch/photos/` 15 simulated phone photos; `expected.json` gives the true ID, label size and print dpi.
