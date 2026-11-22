@@ -185,11 +185,18 @@ Loosely ordered. ✓ = done in some form.
 - `bun build --compile` binaries for Linux/macOS, so `burrow` runs without the repo.
 - A "Needs" job flow like Tidy up's (one job at a time, with its single action).
 
-## Round codes (D-041), after the PoC
+## Label codes (D-041, D-042), after the PoC
 
 - Try real prints (Ø12, Ø24) with a real phone; close focus, glare and motion blur aren't modelled.
 - Open `/t/<id>` on a read; a `/b/<id>` short URL for codes and NFC.
 - A variant marker, or test "Any" for cross-look false reads at scale.
-- Homography from ring + keystone for steep tilt; keep going through candidates to read a shelf.
+- Homography from ring + keystone for steep tilt.
+- The canvas's round codes have dropped the keystone and shuffle their bits; kit v2 still has the
+  keystone version, so the scanner reads that one. Port the new one when its kit lands.
+- Stitch: a size marker (or one link layout per preset) so the size isn't guessed; a size chip if
+  guessing turns out slow on a phone.
+- All-codes on a phone is ~0.5–2 s a frame: track found codes between frames and only re-read new
+  regions; or a smaller frame for the finder and the full one for reading.
+- Turn a shelf read into an action: "these N things are here" (move them to the place in view).
 - If 11 MB is too much: a pure-TS pipeline (integral-image threshold, contour trace, direct
   ellipse fit), validated against the same fixtures.

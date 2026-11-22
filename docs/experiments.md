@@ -326,3 +326,19 @@ matches your own shell's command line.
 - Gotcha: the Emscripten module has a `then`; resolving a promise with it hangs forever. The
   worker resolves `{ cv }` instead. (Node tests didn't catch it: they never resolve with it.)
 - Not tried yet: a real phone, real prints. The camera needs https (prod, or localhost).
+
+## 2026-11-22 · Stitch + all-codes mode (D-042), dev
+
+- Node, OpenCV.js: all 5 Stitch renders read on the first try; all 15 simulated photos read (the
+  size can come out as another 13/5/13/5 preset; the ID never did). Reading 6 photos with every
+  single preset: no wrong IDs. The round photos give no Stitch reads.
+- Speed, Stitch only, on a 960 px frame: 2.2 s with the reference's elliptical closes and full warps
+  → 0.56 s with disc closes through distance transforms and point sampling. Closing at k = 25 alone
+  was 790 ms on 2.4 MP (ellipse) vs ~70 ms (distance transforms). Rect kernels would be fast but
+  change the shape.
+- All-codes on a composite of 4 round photos + 2 Stitch photos: all 6 IDs. In first-code mode the
+  same composite gives nothing: the tile edges fill the reference's 14/8 candidate slots.
+- Browser (dev build, desktop), fake camera with a 2 round + 2 Stitch composite: "Any" + all codes
+  reads all four at ~0.7 s a frame (2.4 s before the two speed-ups); Stitch + all codes ~0.6 s;
+  one round look, first code ~130 ms.
+- Not tried yet: a real phone, real prints, P-touch tape.

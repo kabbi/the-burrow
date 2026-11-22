@@ -834,3 +834,28 @@ Seedhead, Encoder) sharing one locator (ring + keystone tooth at 12 o'clock) and
   photos (`apps/web/test/fixtures/roundcodes`).
 - Camera frames: centre square, at most 960 px, one frame in flight at a time.
 - The prod URL scheme for codes (`/b/<id>`) isn't built; codes carry only the ID.
+
+## D-042 · Stitch codes and an all-codes mode in the scanner (2026-11-22)
+
+Stitch (spec + kit v2) hides the same 36-bit payload in the rounded border around a rectangular
+label: 36 links between evenly spaced marks, each solid (1) or broken in the middle (0), bits
+placed through a fixed PERM. Five presets (24×12, 36×12, 50×24, 62×29, 85×54 mm). The reference is
+`docs/roundcodes-kit/bordercodes.py`.
+
+- **Scanner**: a Stitch chip next to the five round looks ("Any" tries all six), and a switch
+  **First code / All codes in view**. All-codes keeps going through every candidate and lists each
+  ID read in the last 3 s, with an outline and ID on every hit. The page is now "Code scanner".
+- `src/scan/stitch.ts` ports the finder and reader; `src/scan/scan.ts` (`scanImage`) runs both
+  families for the worker; `decodeRounds(…, all)` is the round side of all-codes.
+- **The reference needs the label size; the scanner doesn't ask.** It tries each preset whose inner
+  aspect is within ×1.35 of the hole's, nearest first. 24×12, 50×24 and 62×29 share the 13/5/13/5
+  link layout, so the size shown can be wrong while the ID is right (it was right on every fixture).
+- **Two deliberate departures from the reference, same maths, ~5× faster in OpenCV.js:**
+  - Gap closing uses a disc through two distance transforms instead of OpenCV's elliptical kernels.
+    Those cost O(k²) a pixel (one k = 25 close took 0.8 s on a 2.4 MP photo in WASM, the reference
+    does 36), and they are not quite discs (one-pixel tips).
+  - Reading samples the ~80 points it needs through the homography (nine rounded bilinear lookups
+    = the reference's warp to 14 px/mm + 3 × 3 box blur at that pixel) instead of warping the
+    whole label for every candidate, roll and size.
+- First-code mode keeps the reference's candidate limits (14 round contours, 8 Stitch holes): made
+  for one code filling the view, it can miss everything in a busy scene that all-codes reads.
