@@ -13,6 +13,7 @@ import {
 import { useAction, useDebounced, useRefresh } from "../lib/hooks.ts";
 import { useToast } from "../lib/toast.tsx";
 import { isOpaquePhoto, ROLE_LABEL } from "../lib/roles.ts";
+import { modelColor, STL_COLOR } from "../lib/model.ts";
 import { edgeFill } from "../ui/edge.ts";
 
 const ModelViewer = lazy(() => import("./ModelViewer.tsx"));
@@ -273,6 +274,7 @@ export function Assets({
               key={needsPoster.id}
               url={needsPoster.fileUrl}
               mime={needsPoster.mime}
+              color={modelColor(needsPoster)}
               height={480}
               interactive={false}
               onPoster={(png) =>
@@ -382,6 +384,16 @@ function Lightbox({
 }) {
   const act = useAction();
   const ref = useRef<HTMLDialogElement>(null);
+  // .stl colour: shown live while picking, saved once it settles (the cover is then re-rendered).
+  const saved = modelColor(asset);
+  const [color, setColorNow] = useState<string | undefined>(saved);
+  const setColor = (c: string | null) => setColorNow(c ?? undefined);
+  const settled = useDebounced(color, 500);
+  useEffect(() => {
+    if (settled === saved) return;
+    void act(() => patch(`/assets/${asset.id}`, { color: settled ?? null }), "Colour changed");
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when the picked colour settles
+  }, [settled]);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -412,6 +424,7 @@ function Lightbox({
             <ModelViewer
               url={asset.fileUrl}
               mime={asset.mime}
+              color={color ?? STL_COLOR}
               height={Math.min(520, Math.round(window.innerHeight * 0.65))}
             />
           </Suspense>
@@ -433,6 +446,26 @@ function Lightbox({
                 </option>
               ))}
             </select>
+            {asset.mime === "model/stl" && (
+              <label className="row small" style={{ gap: 4 }} title="Colour the model is drawn in">
+                <input
+                  type="color"
+                  value={color ?? STL_COLOR}
+                  aria-label="Model colour"
+                  onChange={(e) => setColor(e.target.value)}
+                />
+                {color !== undefined && (
+                  <button
+                    type="button"
+                    className="btn small ghost"
+                    title="Back to the default colour"
+                    onClick={() => setColor(null)}
+                  >
+                    Reset
+                  </button>
+                )}
+              </label>
+            )}
             {isShown ? (
               isChosen ? (
                 <button

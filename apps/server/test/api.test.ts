@@ -437,6 +437,17 @@ describe("assets", () => {
     });
     const after = (await poster.json()) as Record<string, any>;
     expect(after.asset.imageUrl).toMatch(/\.webp$/);
+    // A new colour drops the poster (the web app draws a fresh one); only .stl takes a colour.
+    const red = await call<Record<string, any>>("PATCH", `/assets/${model.body.asset.id}`, {
+      color: "#cc2200",
+    });
+    expect(red.body.asset).toMatchObject({ data: { color: "#cc2200" }, imageUrl: null });
+    const noColor = await call("PATCH", `/assets/${icon.body.asset.id}`, { color: "#cc2200" });
+    expect(noColor.status).toBe(400);
+    await fetch(`${base}/assets/${model.body.asset.id}/thumb`, {
+      method: "POST",
+      body: new Uint8Array(await png(800, 800)),
+    });
 
     // Choose the icon as the cover; undo goes back to automatic (the photo).
     const cov = await call<Record<string, any>>("POST", `/things/${t.id}/cover`, {

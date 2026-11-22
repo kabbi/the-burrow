@@ -16,6 +16,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { STL_COLOR } from "../lib/model.ts";
 
 /**
  * Shows a .glb or .stl you can spin. Loaded lazily (three.js is big).
@@ -27,12 +28,15 @@ export default function ModelViewer({
   mime,
   height = 420,
   interactive = true,
+  color = STL_COLOR,
   onPoster,
 }: {
   url: string;
   mime: string;
   height?: number;
   interactive?: boolean;
+  /** What an .stl is drawn in (it carries no colour of its own); .glb keeps its materials. */
+  color?: string;
   onPoster?: (png: Blob) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -42,6 +46,13 @@ export default function ModelViewer({
   useEffect(() => {
     posterCb.current = onPoster;
   }, [onPoster]);
+  // Recolouring touches the material only, so dragging a colour picker doesn't reload the model.
+  const stlMat = useRef<MeshStandardMaterial | null>(null);
+  const colorNow = useRef(color);
+  useEffect(() => {
+    colorNow.current = color;
+    stlMat.current?.color.set(color);
+  }, [color]);
 
   useEffect(() => {
     const el = box.current;
@@ -96,10 +107,13 @@ export default function ModelViewer({
       if (mime === "model/stl" || url.endsWith(".stl")) {
         const geo = await new STLLoader().loadAsync(url);
         geo.computeVertexNormals();
-        const mesh = new Mesh(
-          geo,
-          new MeshStandardMaterial({ color: new Color("#c9a66b"), roughness: 0.55, metalness: 0.1 }),
-        );
+        const mat = new MeshStandardMaterial({
+          color: new Color(colorNow.current),
+          roughness: 0.55,
+          metalness: 0.1,
+        });
+        stlMat.current = mat;
+        const mesh = new Mesh(geo, mat);
         mesh.rotation.x = -Math.PI / 2; // STL files are usually Z-up
         return mesh;
       }

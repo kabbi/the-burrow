@@ -859,3 +859,13 @@ placed through a fixed PERM. Five presets (24×12, 36×12, 50×24, 62×29, 85×5
     whole label for every candidate, roll and size.
 - First-code mode keeps the reference's candidate limits (14 round contours, 8 Stitch holes): made
   for one code filling the view, it can miss everything in a busy scene that all-codes reads.
+
+## D-043 · An .stl's colour is asset data; changing it re-renders the poster (2026-11-22)
+
+- STL files have no colour, so the viewer drew them all in one tan. The colour now lives in the
+  asset's `data.color` (`#rrggbb`, set in the model's lightbox; absent = the default
+  `STL_COLOR`). Only `model/stl` takes one: a .glb keeps its own materials.
+- `PATCH /assets/:id { color }` also clears the thumb, so the web app's existing "model without a
+  picture" path draws a fresh poster (and with it the cover) in the new colour. No new render path.
+- The picker recolours the material live without reloading the model and saves once it has been
+  still for half a second, so dragging doesn't fill the event log.

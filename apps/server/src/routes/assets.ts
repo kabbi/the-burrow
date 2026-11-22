@@ -131,11 +131,26 @@ export function assetRoutes({ store, media, sf3d }: Deps): Router {
 
   r.patch("/assets/:aid", (req, res) => {
     const b = z
-      .object({ role: Role.optional(), label: z.string().max(200).nullable().optional() })
+      .object({
+        role: Role.optional(),
+        label: z.string().max(200).nullable().optional(),
+        /** Colour an .stl is drawn in (it has none of its own); null goes back to the default. */
+        color: z
+          .string()
+          .regex(/^#[0-9a-f]{6}$/i)
+          .nullable()
+          .optional(),
+      })
       .parse(req.body);
-    const a = store.changeAsset(req.params.aid, {
+    const cur = store.mustGetAsset(req.params.aid);
+    const recolor = b.color !== undefined && (cur.data.color ?? null) !== b.color;
+    if (recolor && cur.mime !== "model/stl") throw new BurrowError("Only .stl models take a colour");
+    const { color: _old, ...rest } = cur.data;
+    const a = store.changeAsset(cur.id, {
       ...(b.role ? { role: b.role } : {}),
       ...(b.label !== undefined ? { label: b.label } : {}),
+      // The poster is drawn in the old colour: drop it so the web app renders a new one.
+      ...(recolor ? { data: b.color ? { ...rest, color: b.color } : rest, thumb: null } : {}),
     });
     res.json(reply(a.thingId, { asset: withRef(a) }));
   });
