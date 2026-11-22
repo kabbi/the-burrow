@@ -1,44 +1,71 @@
 import { useEffect, useRef, useState } from "react";
 import { PageHead } from "../ui/parts.tsx";
-import { VARIANTS, type Found, type Variant } from "../scan/roundcodes.ts";
+import { LOOKS, type Hit, type Look } from "../scan/scan.ts";
 import type { FromWorker, ToWorker } from "../scan/scan.worker.ts";
 
 /** Frames are cropped to the centre square and scaled to at most this many pixels a side. */
 const MAX_SIDE = 960;
-const NAMES: Record<Variant, string> = {
+const NAMES: Record<Look, string> = {
   porthole: "Porthole",
   tumbler: "Tumbler",
   corona: "Corona",
   seedhead: "Seedhead",
   encoder: "Encoder",
+  stitch: "Stitch",
 };
-type Pick = Variant | "any";
+type Pick = Look | "any";
 const PICK_KEY = "burrow.scan.variant";
+const ALL_KEY = "burrow.scan.all";
+/** All-codes mode lists every ID read within this long of the latest read. */
+const KEEP_MS = 3000;
 
-const readPick = (): Pick => {
+const stored = (key: string) => {
   try {
-    const v = localStorage.getItem(PICK_KEY);
-    if (v === "any" || VARIANTS.includes(v as Variant)) return v as Pick;
+    return localStorage.getItem(key);
   } catch {
-    // Storage blocked: the default is fine.
+    return null; // Storage blocked: the defaults are fine.
   }
-  return "porthole";
 };
+const store = (key: string, v: string) => {
+  try {
+    localStorage.setItem(key, v);
+  } catch {
+    // Not remembered, that's all.
+  }
+};
+const readPick = (): Pick => {
+  const v = stored(PICK_KEY);
+  return v === "any" || LOOKS.includes(v as Look) ? (v as Pick) : "porthole";
+};
+const looksFor = (p: Pick): Look[] => (p === "any" ? [...LOOKS] : [p]);
+const label = (id: number) => `B-${String(id).padStart(4, "0")}`;
 
-type Read = Found & { at: number; ms: number };
+type Read = Hit & { at: number; ms: number };
+
+/** Fold a frame's hits into what is on screen: the latest one, or every ID seen lately. */
+function merge(prev: Read[], hits: Hit[], ms: number, all: boolean): Read[] {
+  if (!hits.length) return prev;
+  const at = Date.now();
+  const fresh = hits.map((h) => ({ ...h, at, ms }));
+  if (!all) return fresh.slice(0, 1);
+  const keep = prev.filter((r) => at - r.at < KEEP_MS && !hits.some((h) => h.id === r.id));
+  return [...keep, ...fresh].toSorted((a, b) => a.id - b.id);
+}
 
 /**
- * Experimental round code scanner (D-041): the phone camera, one look at a time, and the ID it
- * reads. Nothing else happens with the ID yet.
+ * Experimental label code scanner (D-041, D-042): the phone camera, one look at a time (or all of
+ * them), and the IDs it reads. Nothing else happens with the IDs yet.
  */
 export function Scan() {
   const video = useRef<HTMLVideoElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
   const [pick, setPick] = useState<Pick>(readPick);
   const pickRef = useRef(pick);
+  const [all, setAll] = useState(() => stored(ALL_KEY) === "1");
+  const allRef = useRef(all);
   const [status, setStatus] = useState("Loading the decoder…");
   const [error, setError] = useState<string | null>(null);
-  const [last, setLast] = useState<Read | null>(null);
+  const [reads, setReads] = useState<Read[]>([]);
   const [stats, setStats] = useState<{ fps: number; ms: number } | null>(null);
   const [zoom, setZoom] = useState<{ min: number; max: number; step: number; value: number } | null>(null);
   const track = useRef<MediaStreamTrack | null>(null);
@@ -48,12 +75,16 @@ export function Scan() {
 
   useEffect(() => {
     pickRef.current = pick;
-    try {
-      localStorage.setItem(PICK_KEY, pick);
-    } catch {
-      // Not remembered, that's all.
-    }
+    store(PICK_KEY, pick);
   }, [pick]);
+  useEffect(() => {
+    allRef.current = all;
+    store(ALL_KEY, all ? "1" : "0");
+  }, [all]);
+  const chooseAll = (v: boolean) => {
+    setAll(v);
+    if (!v) setReads((r) => r.slice(-1));
+  };
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500);
@@ -85,8 +116,8 @@ export function Scan() {
         side,
         { resizeWidth: out, resizeHeight: out, resizeQuality: "high" },
       );
-      const variants = pickRef.current === "any" ? [...VARIANTS] : [pickRef.current];
-      worker.postMessage({ bitmap, variants, tag: "camera" } satisfies ToWorker, [bitmap]);
+      const msg: ToWorker = { bitmap, looks: looksFor(pickRef.current), all: allRef.current, tag: "camera" };
+      worker.postMessage(msg, [bitmap]);
     };
 
     worker.addEventListener("message", ({ data }: MessageEvent<FromWorker>) => {
@@ -102,20 +133,21 @@ export function Scan() {
         return;
       }
       if (data.tag === "photo") {
-        setPhoto(data.found ? null : "No code found in that photo.");
-        if (data.found) setLast({ ...data.found, at: Date.now(), ms: data.ms });
+        setPhoto(data.hits.length ? null : "No code found in that photo.");
+        // A photo stands on its own: it replaces what the camera read.
+        setReads(merge([], data.hits, data.ms, allRef.current));
         return;
       }
       const t = performance.now();
       frames.push(t);
       while (frames.length && frames[0]! < t - 2000) frames.shift();
       setStats({ fps: frames.length / 2, ms: data.ms });
-      draw(data.found, data.w);
-      if (data.found) setLast({ ...data.found, at: Date.now(), ms: data.ms });
+      draw(data.hits, data.w);
+      setReads((prev) => merge(prev, data.hits, data.ms, allRef.current));
       raf = requestAnimationFrame(() => void send());
     });
 
-    const draw = (found: Found | null, side: number) => {
+    const draw = (hits: Hit[], side: number) => {
       const c = overlay.current;
       if (!c) return;
       const box = c.clientWidth;
@@ -123,14 +155,39 @@ export function Scan() {
       if (c.width !== Math.round(box * dpr)) c.width = c.height = Math.round(box * dpr);
       const ctx = c.getContext("2d")!;
       ctx.clearRect(0, 0, c.width, c.height);
-      if (!found) return;
       const s = (box / side) * dpr;
-      const { cx, cy, d1, d2, angle } = found.ellipse;
       ctx.lineWidth = 3 * dpr;
-      ctx.strokeStyle = "#2f9e44";
-      ctx.beginPath();
-      ctx.ellipse(cx * s, cy * s, (d1 / 2) * s, (d2 / 2) * s, (angle * Math.PI) / 180, 0, 2 * Math.PI);
-      ctx.stroke();
+      ctx.strokeStyle = ctx.fillStyle = "#2f9e44";
+      ctx.font = `600 ${13 * dpr}px ui-monospace, monospace`;
+      ctx.textAlign = "center";
+      for (const h of hits) {
+        const o = h.outline;
+        ctx.beginPath();
+        let top: [number, number];
+        if (o.kind === "ellipse") {
+          const { cx, cy, d1, d2, angle } = o;
+          ctx.ellipse(cx * s, cy * s, (d1 / 2) * s, (d2 / 2) * s, (angle * Math.PI) / 180, 0, 2 * Math.PI);
+          top = [cx * s, (cy - Math.max(d1, d2) / 2) * s];
+        } else {
+          o.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * s, y * s) : ctx.moveTo(x * s, y * s)));
+          ctx.closePath();
+          top = [
+            (o.pts.reduce((a, p) => a + p[0], 0) / o.pts.length) * s,
+            Math.min(...o.pts.map((p) => p[1])) * s,
+          ];
+        }
+        ctx.stroke();
+        // Names each code in all-codes mode, where several can be in view.
+        if (hits.length > 1) {
+          const ty = Math.max(14 * dpr, top[1] - 6 * dpr);
+          ctx.lineWidth = 4 * dpr;
+          ctx.strokeStyle = "#fff";
+          ctx.strokeText(label(h.id), top[0], ty);
+          ctx.fillText(label(h.id), top[0], ty);
+          ctx.lineWidth = 3 * dpr;
+          ctx.strokeStyle = "#2f9e44";
+        }
+      }
     };
 
     const start = async () => {
@@ -193,8 +250,8 @@ export function Scan() {
           })
         : img;
     if (bitmap !== img) img.close();
-    const variants = pick === "any" ? [...VARIANTS] : [pick];
-    worker.postMessage({ bitmap, variants, tag: "photo" } satisfies ToWorker, [bitmap]);
+    const msg: ToWorker = { bitmap, looks: looksFor(pick), all, tag: "photo" };
+    worker.postMessage(msg, [bitmap]);
   };
 
   const setZoomValue = (value: number) => {
@@ -204,16 +261,22 @@ export function Scan() {
       .catch(() => {});
   };
 
-  const fresh = last && now - last.at < 1500;
+  const isFresh = (r: Read) => now - r.at < 1500;
+  const last = reads.at(-1);
+  const fresh = reads.some(isFresh);
+  const detail = (r: Read) =>
+    [NAMES[r.look], r.size, r.direct ? "first read" : "after alignment search", `${r.ms} ms`]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
     <main className="page narrow scan">
       <PageHead
-        title="Round code scanner"
-        lede="Experimental. Point the camera at a round code from the label lab and pick which look it is."
+        title="Code scanner"
+        lede="Experimental. Point the camera at a round code or a Stitch label from the label lab and pick which look it is."
       />
       <div className="chips" role="group" aria-label="Which code">
-        {VARIANTS.map((v) => (
+        {LOOKS.map((v) => (
           <button key={v} type="button" className="chip" aria-pressed={pick === v} onClick={() => setPick(v)}>
             {NAMES[v]}
           </button>
@@ -222,13 +285,30 @@ export function Scan() {
           Any (slower)
         </button>
       </div>
+      <div className="chips" role="group" aria-label="How many">
+        <button type="button" className="chip" aria-pressed={!all} onClick={() => chooseAll(false)}>
+          First code
+        </button>
+        <button type="button" className="chip" aria-pressed={all} onClick={() => chooseAll(true)}>
+          All codes in view
+        </button>
+      </div>
 
       <section className="scan-result" aria-live="polite">
-        {last ? (
+        {all && reads.length ? (
+          <ul className="scan-list">
+            {reads.map((r) => (
+              <li key={r.id} className={isFresh(r) ? "" : "stale"}>
+                <span className="mono">{label(r.id)}</span>
+                <span className="small muted">{detail(r)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : last ? (
           <>
-            <div className={`scan-id mono${fresh ? "" : " stale"}`}>B-{String(last.id).padStart(4, "0")}</div>
+            <div className={`scan-id mono${fresh ? "" : " stale"}`}>{label(last.id)}</div>
             <div className="small muted">
-              {NAMES[last.variant]} · {last.direct ? "first read" : "after alignment search"} · {last.ms} ms
+              {detail(last)}
               {!fresh && ` · ${Math.round((now - last.at) / 1000)} s ago`}
             </div>
           </>

@@ -2036,6 +2036,28 @@ a.job:hover .job-go {
 .scan-id.stale {
   color: var(--ink-2);
 }
+.scan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scan-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.scan-list .mono {
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--ok-ink);
+}
+.scan-list li.stale .mono {
+  color: var(--ink-2);
+}
 .scan-error {
   color: var(--bad);
 }

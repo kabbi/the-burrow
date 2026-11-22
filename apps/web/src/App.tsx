@@ -34,7 +34,7 @@ export const WORKSHOP: { group: string; items: { to: string; label: string; icon
   },
   {
     group: "Experiments",
-    items: [{ to: "/workshop/scan", label: "Round code scanner", icon: "scan" }],
+    items: [{ to: "/workshop/scan", label: "Code scanner", icon: "scan" }],
   },
 ];
 

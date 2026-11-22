@@ -5,13 +5,13 @@
  */
 import cvModule from "@techstark/opencv-js";
 import type * as CV from "@techstark/opencv-js";
-import { decodeRound, type Found, type Variant } from "./roundcodes.ts";
+import { scanImage, type Hit, type Look } from "./scan.ts";
 
 /** `tag` comes back with the result: camera frames and picked photos share the worker. */
-export type ToWorker = { bitmap: ImageBitmap; variants: Variant[]; tag: "camera" | "photo" };
+export type ToWorker = { bitmap: ImageBitmap; looks: Look[]; all: boolean; tag: "camera" | "photo" };
 export type FromWorker =
   | { type: "ready"; ms: number }
-  | { type: "result"; tag: ToWorker["tag"]; found: Found | null; ms: number; w: number; h: number }
+  | { type: "result"; tag: ToWorker["tag"]; hits: Hit[]; ms: number; w: number; h: number }
   | { type: "error"; tag?: ToWorker["tag"]; message: string };
 
 const post = (m: FromWorker) => postMessage(m);
@@ -33,7 +33,7 @@ let canvas: OffscreenCanvas | null = null;
 
 onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   const { cv } = await ready;
-  const { bitmap, variants, tag } = data;
+  const { bitmap, looks, all, tag } = data;
   const t = performance.now();
   const { width: w, height: h } = bitmap;
   if (!canvas || canvas.width !== w || canvas.height !== h) canvas = new OffscreenCanvas(w, h);
@@ -45,8 +45,8 @@ onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY);
   rgba.delete();
   try {
-    const found = decodeRound(cv, gray, variants);
-    post({ type: "result", tag, found, ms: Math.round(performance.now() - t), w, h });
+    const hits = scanImage(cv, gray, looks, all);
+    post({ type: "result", tag, hits, ms: Math.round(performance.now() - t), w, h });
   } catch (e) {
     post({ type: "error", tag, message: String(e) });
   } finally {
