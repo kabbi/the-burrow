@@ -576,6 +576,15 @@ describe("places: positions and tree", () => {
     expect(n(crate.id)).toMatchObject({ items: 0, total: 1, parentId: ivar.id, position: "shelf 3" });
     s.createThing({ name: "Loose screwdriver", kind: "thing" });
     expect(s.placeTree().unplaced).toBe(1);
+
+    // A box with no parent is a gap too (it shows under "Not placed yet"), a room never is.
+    const loose = s.createThing({ name: "Loose crate", kind: "container" });
+    expect(s.placeTree().unplaced).toBe(2);
+    expect(s.mustGet(loose.id).gaps).toEqual(["where"]);
+    expect(s.mustGet(room.id).gaps).toEqual([]);
+    expect(s.needsDetails().map((t) => t.id)).toContain(loose.id);
+    s.move(loose.id, room.id);
+    expect(s.placeTree().unplaced).toBe(1);
   });
 });
 

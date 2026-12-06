@@ -869,3 +869,11 @@ placed through a fixed PERM. Five presets (24×12, 36×12, 50×24, 62×29, 85×5
   picture" path draws a fresh poster (and with it the cover) in the new colour. No new render path.
 - The picker recolours the material live without reloading the model and saves once it has been
   still for half a second, so dragging doesn't fill the event log.
+
+## D-044 · Only rooms sit at the top of Places; a loose box is "not placed yet" (2026-12-06)
+
+- A container or piece of furniture with no parent no longer shows at the top level of the
+  Places tree/columns. It counts in `placeTree().unplaced` and gets the `where` gap (its only gap:
+  places still skip field gaps), so it appears under "Not placed yet" and in Tidy up's place job.
+- Rooms (and kinds under `room`) never have a `where` gap. A place inside a non-place still shows
+  at the top so it isn't lost.

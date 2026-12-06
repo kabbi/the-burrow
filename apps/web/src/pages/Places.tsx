@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { get, post, type PlaceNode, type ThingView } from "../lib/api.ts";
 import { useAction } from "../lib/hooks.ts";
-import { useSchema } from "../lib/schema.ts";
+import { kindIs, useSchema } from "../lib/schema.ts";
 import { Thumb } from "../components/ThingCard.tsx";
 import { ThingTile } from "../ui/thing.tsx";
 import { Icon } from "../ui/Icon.tsx";
@@ -60,6 +60,8 @@ export function Places() {
   const byParent = new Map<string | null, PlaceNode[]>();
   const ids = new Set(places.map((p) => p.id));
   for (const p of places) {
+    // A box with no place at all lives under "Not placed yet" below, not at the top.
+    if (!p.parentId && !kindIs(schema?.kinds ?? [], p.kind, "room")) continue;
     // A place inside a non-place (rare) is shown at the top so it isn't lost.
     const key = p.parentId && ids.has(p.parentId) ? p.parentId : null;
     byParent.set(key, [...(byParent.get(key) ?? []), p]);

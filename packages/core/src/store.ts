@@ -987,6 +987,8 @@ export class Store {
     let roaming = 0;
     for (const r of rows) {
       const k = kinds.get(r.kind);
+      // A box or a shelf with no parent is a gap like any loose thing; rooms are the top.
+      if (k?.isPlace && !r.parent_id && !this.kindIs(r.kind, "room")) unplaced++;
       if (!k || k.isPlace || !k.physical) continue;
       if (!r.parent_id) {
         if (r.roams) roaming++;
@@ -1267,13 +1269,13 @@ export class Store {
     return rows.map((r) => ({ ...toEvent(r), undone: undone.has(Number(r.seq)) }));
   }
 
-  /** Things missing details worth having. Places and Common-tier things are skipped. */
+  /** Things missing details worth having. Common-tier things are skipped; places only lack a place. */
   needsDetails(limit = 200): ThingView[] {
     const out: ThingView[] = [];
     const rows = this.db
       .prepare(
         `select t.* from things t join kinds k on k.id = t.kind
-         where t.archived_at is null and k.is_place = 0 and k.physical = 1 order by t.seq desc`,
+         where t.archived_at is null and (k.physical = 1 or k.is_place = 1) order by t.seq desc`,
       )
       .all() as Row[];
     for (const r of rows) {
@@ -1480,7 +1482,10 @@ export class Store {
 
   private gaps(t: Thing): string[] {
     const kind = this.kind(t.kind);
-    if (!kind || kind.isPlace || t.archivedAt || t.data.tier === 0) return [];
+    if (!kind || t.archivedAt) return [];
+    // Places only lack a place: a box or a shelf that isn't in a room yet.
+    if (kind.isPlace) return !t.parentId && !this.kindIs(t.kind, "room") ? ["where"] : [];
+    if (t.data.tier === 0) return [];
     const gaps: string[] = [];
     if (kind.physical && !t.parentId && !t.roams) gaps.push("where");
     for (const f of this.fieldsOf(kind.id)) if (f.wanted && isEmpty(t.data[f.key])) gaps.push(f.key);
