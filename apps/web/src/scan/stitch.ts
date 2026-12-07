@@ -6,7 +6,7 @@
  * disagree.
  */
 import type * as CV from "@techstark/opencv-js";
-import { decodeShort } from "./payload.ts";
+import { decodeShort, encodeShort } from "./payload.ts";
 
 type OpenCV = typeof CV;
 type Pt = [number, number];
@@ -17,13 +17,19 @@ const PERM = [
   0, 27, 15, 12, 28, 18, 5,
 ];
 
-/** Label presets, in mm: border inset, corner radius, stroke width. */
+/**
+ * Label presets, in mm: border inset, corner radius, stroke width. The first five are the kit's;
+ * 30×18 (one half of a cable flag, drawn turned) and 50×30 (a whole Niimbot sticker) came with
+ * label printing (D-045). Every preset is landscape: a frame drawn turned is the same code.
+ */
 export const STITCH_SIZES = [
   { w: 24, h: 12, inset: 0.9, radius: 2.0, sw: 0.5 },
   { w: 36, h: 12, inset: 1.0, radius: 2.2, sw: 0.55 },
   { w: 50, h: 24, inset: 1.4, radius: 3.0, sw: 0.7 },
   { w: 62, h: 29, inset: 1.6, radius: 3.4, sw: 0.75 },
   { w: 85, h: 54, inset: 2.0, radius: 4.0, sw: 0.9 },
+  { w: 30, h: 18, inset: 1.6, radius: 2.6, sw: 0.65 },
+  { w: 50, h: 30, inset: 1.6, radius: 3.2, sw: 0.75 },
 ] as const;
 export type StitchSize = (typeof STITCH_SIZES)[number];
 export const sizeName = (s: { w: number; h: number }) => `${s.w}×${s.h}`;
@@ -83,6 +89,42 @@ function layout(s: StitchSize) {
 
 /** Links per run (top, right, bottom, left), for the tests against the spec's table. */
 export const linkCounts = (s: StitchSize) => layout(s).counts;
+
+// ---- drawing ----
+
+/** One stroke of the border: a polyline of the given width (mm), drawn with butt ends. */
+export type StitchStroke = { pts: Pt[]; width: number };
+
+/**
+ * The border for `id` in the preset's own millimetres (origin top-left, landscape): four solid
+ * corner arcs, then per link either one solid stroke (bit 1) or a short dash at each end (bit 0).
+ * Same shapes as `stitch_prims` in bordercodes.py.
+ */
+export function stitchStrokes(s: StitchSize, id: number): StitchStroke[] {
+  const { x0, y0, x1, y1, links } = layout(s);
+  const { radius: r, sw } = s;
+  const out: StitchStroke[] = [];
+  const corners: [number, number, number][] = [
+    [x1 - r, y0 + r, -90],
+    [x1 - r, y1 - r, 0],
+    [x0 + r, y1 - r, 90],
+    [x0 + r, y0 + r, 180],
+  ];
+  for (const [cx, cy, a0] of corners) {
+    const pts = Array.from({ length: 13 }, (_, t): Pt => {
+      const a = ((a0 + (90 * t) / 12) * Math.PI) / 180;
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    });
+    out.push({ pts, width: sw });
+  }
+  const bits = encodeShort(id);
+  const lerp = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  links.forEach(([a, b], p) => {
+    if (bits[PERM[p]!]) out.push({ pts: [a, b], width: sw });
+    else out.push({ pts: [a, lerp(a, b, 0.3)], width: sw }, { pts: [lerp(a, b, 0.7), b], width: sw });
+  });
+  return out;
+}
 
 const unplace = (placed: number[]) => {
   const out = Array.from({ length: 36 }, () => 0);

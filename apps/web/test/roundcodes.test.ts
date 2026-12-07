@@ -108,9 +108,12 @@ describe("decoder", () => {
   });
 });
 
+/** The kit's five presets; the label presets after them are tested in labels.test.ts. */
+const KIT_SIZES = STITCH_SIZES.slice(0, 5);
+
 describe("stitch", () => {
   it("lays out the links per run as the spec's table", () => {
-    expect(STITCH_SIZES.map((s) => linkCounts(s).join(","))).toEqual([
+    expect(KIT_SIZES.map((s) => linkCounts(s).join(","))).toEqual([
       "13,5,13,5",
       "15,3,15,3",
       "13,5,13,5",
@@ -119,7 +122,7 @@ describe("stitch", () => {
     ]);
   });
 
-  it.each(STITCH_SIZES.map((s) => sizeName(s)))("reads the %s render on the first try", (name) => {
+  it.each(KIT_SIZES.map((s) => sizeName(s)))("reads the %s render on the first try", (name) => {
     const gray = grayOf(`stitch/renders/stitch_B-0334_${name.replace("×", "x")}mm_300dpi.png`);
     const got = decodeStitch(cv, gray);
     gray.delete();
