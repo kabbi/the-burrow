@@ -2125,3 +2125,15 @@ a.job:hover .job-go {
 .labels-error {
   color: var(--bad, #b00020);
 }
+.labels-align {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-3);
+}
+.labels-align p {
+  margin: 6px 0;
+}
+.labels-nudge {
+  min-width: 5.5em;
+  text-align: center;
+}

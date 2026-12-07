@@ -11,6 +11,7 @@ import {
 import { atkinson, autoLevels, otsu, toInk, type Gray } from "../src/labels/dither.ts";
 import { wrap } from "../src/labels/canvas.ts";
 import { stickers, TEMPLATES } from "../src/labels/templates.ts";
+import { nudgeFromTest, shiftRaster } from "../src/labels/alignment.ts";
 
 let cv: typeof CV;
 beforeAll(async () => {
@@ -87,19 +88,19 @@ function render(size: StitchSize, id: number, dpi: number, quarter = false, pad 
   return cv.matFromArray(h, w, cv.CV_8UC1, [...img]);
 }
 
-const LABEL_SIZES = STITCH_SIZES.filter((s) => (s.w === 30 && s.h === 18) || (s.w === 50 && s.h === 30));
+const LABEL_SIZES = STITCH_SIZES.slice(5);
 
 describe("stitch frames for printed labels", () => {
   it("has the label presets, with 36 links each", () => {
-    expect(LABEL_SIZES).toHaveLength(2);
+    expect(LABEL_SIZES.map((s) => `${s.w}×${s.h}`)).toEqual(["27×15", "45×27", "21×11"]);
     for (const s of LABEL_SIZES) expect(linkCounts(s).reduce((a, b) => a + b)).toBe(36);
   });
 
-  // 203 dpi is the Niimbot B1; 24×12 is the tiny-ID cell, the smallest thing we print.
+  // 203 dpi is the Niimbot B1; 21×11 is the tiny-ID cell, the smallest thing we print.
   const sizes = [
-    [30, 18],
-    [50, 30],
-    [24, 12],
+    [27, 15],
+    [45, 27],
+    [21, 11],
   ] as const;
   const cases = sizes.flatMap(([w, h]) =>
     [1, 42, 334, 9999].flatMap((id) => [false, true].map((quarter) => ({ w, h, id, quarter }))),
@@ -192,5 +193,24 @@ describe("layout helpers", () => {
     expect(stickers(tiny, ["a"], { each: "4" })).toEqual([["a", "a", "a", "a"]]);
     const cable = TEMPLATES.find((t) => t.id === "cable-name")!;
     expect(stickers(cable, ["a", "b"], {})).toEqual([["a"], ["b"]]);
+  });
+});
+
+describe("alignment", () => {
+  it("turns what the test showed into a nudge", () => {
+    // Ticks lost up to 2 mm on the right: the print sits ~2 mm right, so move it left.
+    expect(nudgeFromTest(0, 1, 2)).toBe(-2);
+    expect(nudgeFromTest(0, 1.5, 1)).toBe(1.5);
+    // The test was printed with the current nudge: corrections add up.
+    expect(nudgeFromTest(-1, 1, 1.5)).toBe(-2.5);
+    // Everything there on both sides: within 1 mm, keep it.
+    expect(nudgeFromTest(0.25, 1, 1)).toBe(0.25);
+  });
+
+  it("shifts a raster by whole dots and drops what leaves the edge", () => {
+    const r = { width: 4, height: 1, dpi: 25.4, ink: Uint8Array.from([1, 0, 0, 1]) }; // 1 dot = 1 mm
+    expect([...shiftRaster(r, 1).ink]).toEqual([0, 1, 0, 0]);
+    expect([...shiftRaster(r, -1).ink]).toEqual([0, 0, 1, 0]);
+    expect(shiftRaster(r, 0)).toBe(r);
   });
 });

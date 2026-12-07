@@ -34,6 +34,8 @@ export async function connectNiimbot(): Promise<Printer> {
   const info = client.getPrinterInfo();
   const head = info.printheadWidth ?? Math.round((48 / 25.4) * meta.dpi);
   const printer: Printer = {
+    id: `niimbot:${info.serial ?? meta.model}`,
+    headDots: info.printheadWidth,
     dpi: meta.dpi ?? DEFAULT_DPI,
     headMm: (head / meta.dpi) * 25.4,
     name: `Niimbot ${meta.model.replace(/_/g, " ")}`,

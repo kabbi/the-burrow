@@ -14,9 +14,18 @@ import type { LabelThing } from "./data.ts";
 import type { MediaId } from "./media.ts";
 
 const preset = (w: number, h: number): StitchSize => STITCH_SIZES.find((s) => s.w === w && s.h === h)!;
-const FLAG_HALF = preset(30, 18);
-const FULL_50x30 = preset(50, 30);
-const TINY = preset(24, 12);
+const FLAG_HALF = preset(27, 15);
+const FULL = preset(45, 27);
+const TINY = preset(21, 11);
+
+/**
+ * Ink stays this far from a sticker's left and right edges. The Niimbot B1's head is 48 mm, so
+ * the outer 1 mm of a 50 mm label never prints, and the roll and the die-cut each sit ±0.5 mm
+ * sideways; 2.5 mm leaves ~1.5 mm of slack. Top and bottom (the feed, set by the gap sensor) keep
+ * 1.5 mm. A steady shift is the printer's nudge setting (printers.ts), not a template's job.
+ */
+export const SIDE = 2.5;
+const ENDS = 1.5;
 
 export type Choice = { value: string; label: string };
 export type TemplateOption =
@@ -92,8 +101,10 @@ function idTag(
  * 18 × 30 ends stick together back to back. Each end is a 30 × 18 label turned so its top faces
  * the cable: hanging from a cable, both sides read upright. Same content on both.
  */
+const HALF_W = 18;
+
 function cableFlag(l: LabelCanvas, t: LabelThing, half: (l: LabelCanvas, t: LabelThing) => void) {
-  const side = FLAG_HALF.h; // 18
+  const side = HALF_W;
   l.at(side, 0, 1, () => half(l, t));
   l.at(l.w - side, l.h, -1, () => half(l, t));
   // Fold marks at the middle, top and bottom edge.
@@ -102,25 +113,33 @@ function cableFlag(l: LabelCanvas, t: LabelThing, half: (l: LabelCanvas, t: Labe
 }
 
 /**
- * Inside a flag half (30 × 18, top towards the cable): the content box and the ID line. Content
- * keeps ~1.3 mm (about two open-link gaps) clear of the border: the scanner closes the gaps to find
- * the frame, and ink closer than that merges into it (D-045).
+ * Inside a flag half (30 × 18, top towards the cable, bottom = the sticker's side edge): the
+ * frame's corner, the content box and the ID line. The frame sits 0.5 mm off the fold side and
+ * ends 2.7 mm short of the sticker's edge (SIDE). Content keeps ~1.3 mm (about two open-link gaps)
+ * clear of the border: the scanner closes the gaps to find the frame, and ink closer than that
+ * merges into it (D-045).
  */
-const HALF_BOX: Box = { x: 3.4, y: 3.2, w: 23.2, h: 9.6 };
-const HALF_ID: Box = { x: 3.4, y: 12.9, w: 23.2, h: 1.9 };
+const HALF_FRAME = { x: (30 - FLAG_HALF.w) / 2, y: 0.5 };
+const HALF_BOX: Box = { x: 3.6, y: 2.6, w: 22.8, h: 8.6 };
+const HALF_ID: Box = { x: 3.6, y: 11.4, w: 22.8, h: 1.9 };
+
+function halfFrame(l: LabelCanvas, t: LabelThing) {
+  l.at(HALF_FRAME.x, HALF_FRAME.y, 0, () => l.stitch(FLAG_HALF, t.seq));
+}
 
 /**
- * A flag half with a QR code instead of the border: the code on the left, at most 12 mm (the outer 1.6 mm stays
- * clear: the B1's head misses the label's outer millimetre), the rest beside it. Returns the box
- * left for content and the ID line under it.
+ * A flag half with a QR code instead of the border: the code on the left, at most 12 mm, the rest
+ * beside it; SIDE clear of the sticker's edge (the half's bottom). Returns the box left for
+ * content and the ID line under it.
  */
 function qrHalf(l: LabelCanvas, t: LabelThing, o: Options): { box: Box; id: Box } {
-  const m = 1.6;
+  const top = 1;
+  const bottom = HALF_W - SIDE;
   // At most 12 mm, so the name keeps ~14 mm beside it (a link at 3 dots a module is ~11 mm).
-  const q = l.qr(qrText(t, o), { x: m, y: m, w: 12, h: 18 - 2 * m });
-  const x = m + q.size + 1.6;
-  const w = FLAG_HALF.w - m - x;
-  return { box: { x, y: m, w, h: 18 - 2 * m - 2.3 }, id: { x, y: 18 - m - 1.9, w, h: 1.9 } };
+  const q = l.qr(qrText(t, o), { x: ENDS, y: top, w: 12, h: bottom - top });
+  const x = ENDS + q.size + 1.6;
+  const w = 30 - ENDS - x;
+  return { box: { x, y: top, w, h: bottom - top - 2.3 }, id: { x, y: bottom - 1.9, w, h: 1.9 } };
 }
 
 const cableName: Template = {
@@ -139,7 +158,7 @@ const cableName: Template = {
         idTag(l, t.id, id);
         return;
       }
-      l.stitch(FLAG_HALF, t.seq);
+      halfFrame(l, t);
       l.text(t.name, HALF_BOX, { max: 4.4, min: 1.8, maxLines: 3 });
       idTag(l, t.id, HALF_ID);
     });
@@ -165,7 +184,7 @@ const cablePicture: Template = {
       let box = HALF_BOX;
       let id = HALF_ID;
       if (isQr(o)) ({ box, id } = qrHalf(l, t, o));
-      else l.stitch(FLAG_HALF, t.seq);
+      else halfFrame(l, t);
       if (pic) l.picture(pic, box, o.style as PictureStyle);
       else l.text(t.owner?.name ?? t.name, box, { max: 4.4, min: 1.6, maxLines: 4 });
       idTag(l, t.id, id);
@@ -195,14 +214,18 @@ const nameFields: Template = {
     if (!t) return;
     let box: Box;
     if (isQr(o)) {
-      // QR on the right; 2.2 mm margins keep it inside the head's 48 mm.
-      box = { x: 2.2, y: 2.2, w: l.w - 4.4, h: l.h - 4.4 };
+      // QR on the right, everything SIDE clear of the sticker's edges.
+      box = { x: SIDE, y: ENDS, w: l.w - 2 * SIDE, h: l.h - 2 * ENDS };
       const q = l.qr(qrText(t, o), { x: box.x + box.w - 18, y: box.y, w: 18, h: box.h }, "right");
       box = { ...box, w: box.w - q.size - 1.8 };
     } else {
-      l.stitch(FULL_50x30, t.seq);
-      // 2.4 mm clear of the border's inner edge: its open links are ~1.4 mm gaps (see HALF_BOX).
-      box = { x: 4.4, y: 4.3, w: l.w - 8.8, h: l.h - 8.6 };
+      // The frame's outer edge lands ~2.65 mm in from the sides (SIDE), ~1.65 mm from top and bottom.
+      const fx = (l.w - FULL.w) / 2;
+      const fy = (l.h - FULL.h) / 2;
+      l.at(fx, fy, 0, () => l.stitch(FULL, t.seq));
+      // Content 2.4 mm clear of the border's inner edge: its open links are ~1.3 mm gaps (see HALF_BOX).
+      const inner = FULL.inset + FULL.sw / 2 + 2.4;
+      box = { x: fx + inner, y: fy + inner, w: FULL.w - 2 * inner, h: FULL.h - 2 * inner };
     }
     const pic = o.picture !== "none" && t.picture ? img.get(t.picture) : undefined;
     if (pic) {
@@ -270,27 +293,32 @@ const tinyIds: Template = {
     const ch = l.h / 2;
     things.forEach((t, i) => {
       if (!t) return;
+      const col = i % 2;
+      const cx = col * cw;
+      const cy = Math.floor(i / 2) * ch;
+      // Cells span SIDE from the sticker's outer edge to 1 mm short of the cut line.
+      const x0 = col ? cx + 1 : cx + SIDE;
+      const x1 = col ? cx + cw - SIDE : cx + cw - 1;
       if (isQr(o)) {
-        // QR left, ID right; 1.6 mm clear of the cell edges (and of the head's blind margin).
-        const cx = (i % 2) * cw;
-        const cy = Math.floor(i / 2) * ch;
-        const q = l.qr(qrText(t, o), { x: cx + 1.6, y: cy + 1.6, w: ch - 3.2, h: ch - 3.2 });
-        const x = cx + 1.6 + q.size + 1;
+        // QR left, ID right.
+        const q = l.qr(qrText(t, o), { x: x0, y: cy + 1.6, w: ch - 3.2, h: ch - 3.2 });
+        const x = x0 + q.size + 1;
         l.text(
           t.id,
-          { x, y: cy + 1.6, w: cx + cw - 1.2 - x, h: ch - 3.2 },
+          { x, y: cy + 1.6, w: x1 - x, h: ch - 3.2 },
           { max: 3.6, min: 1.6, maxLines: 1, weight: 700 },
         );
         return;
       }
-      const x = (i % 2) * cw + (cw - TINY.w) / 2;
-      const y = Math.floor(i / 2) * ch + (ch - TINY.h) / 2;
+      // The frame's stroke starts exactly at x0 (its inset minus half the stroke).
+      const x = col ? x1 - TINY.w + (TINY.inset - TINY.sw / 2) : x0 - (TINY.inset - TINY.sw / 2);
+      const y = cy + (ch - TINY.h) / 2;
       l.at(x, y, 0, () => {
         l.stitch(TINY, t.seq);
         l.text(
           t.id,
-          { x: 2, y: 2.2, w: TINY.w - 4, h: TINY.h - 4.4 },
-          { max: 3.6, min: 3, maxLines: 1, weight: 700 },
+          { x: 1.9, y: 1.9, w: TINY.w - 3.8, h: TINY.h - 3.8 },
+          { max: 3.6, min: 2.6, maxLines: 1, weight: 700 },
         );
       });
     });

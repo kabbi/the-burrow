@@ -6,7 +6,15 @@ import { ThingSearch } from "../components/ThingSearch.tsx";
 import { LabelCanvas, loadLabelFonts, rasterCanvas, rasterPng, type Raster } from "../labels/canvas.ts";
 import { loadImage, loadLabelThing, type LabelThing } from "../labels/data.ts";
 import { MEDIA, mediaById } from "../labels/media.ts";
-import { connectNiimbot, DEFAULT_DPI, hasWebBluetooth, type Printer } from "../labels/printers.ts";
+import {
+  connectNiimbot,
+  DEFAULT_DPI,
+  hasWebBluetooth,
+  saveNudge,
+  savedNudge,
+  type Printer,
+} from "../labels/printers.ts";
+import { alignmentTest, formatNudge, nudgeFromTest, shiftRaster, TICKS } from "../labels/alignment.ts";
 import {
   defaults,
   stickers,
@@ -156,13 +164,34 @@ export function Labels() {
       next.onDisconnect(() => printer === next && setPrinter(null));
       setPrinter(next);
     });
+  const [nudge, setNudgeState] = useState(0);
+  useEffect(() => setNudgeState(p ? savedNudge(p.id) : 0), [p]);
+  const setNudge = (mm: number) => {
+    const v = Math.round(Math.max(-5, Math.min(5, mm)) * 8) / 8;
+    setNudgeState(v);
+    if (p) saveNudge(p.id, v);
+  };
+  const [tested, setTested] = useState(false);
+  const [edges, setEdges] = useState({ left: 1, right: 1 });
+
   const print = () =>
     run("Printing…", async () => {
       if (!p) return;
-      await p.print({ rasters: sheet.map((s) => s.raster), copies, density }, (done, total) =>
-        setBusy(`Printing ${done} of ${total}…`),
-      );
+      const rasters = sheet.map((s) => shiftRaster(s.raster, nudge));
+      await p.print({ rasters, copies, density }, (done, total) => setBusy(`Printing ${done} of ${total}…`));
     });
+  const printTest = () =>
+    run("Printing the test…", async () => {
+      if (!p) return;
+      const r = shiftRaster(alignmentTest(media.w, media.h, p.dpi, nudge), nudge);
+      await p.print({ rasters: [r], copies: 1, density });
+      setEdges({ left: 1, right: 1 });
+      setTested(true);
+    });
+  const applyTest = () => {
+    setNudge(nudgeFromTest(nudge, edges.left, edges.right));
+    setTested(false);
+  };
   const files = async () =>
     Promise.all(
       sheet.map(
@@ -322,6 +351,7 @@ export function Labels() {
             <span className="small muted">
               {p.name}
               {p.status ? ` · ${p.status}` : ""}
+              {p.headDots ? ` · head ${p.headDots} dots` : ""}
             </span>
           )}
         </SecHead>
@@ -388,6 +418,60 @@ export function Labels() {
             {density}
           </label>
         </div>
+        {p && (
+          <div className="labels-align">
+            <div className="row wrap">
+              <span className="small">Sideways nudge</span>
+              <button
+                type="button"
+                className="btn small icon"
+                aria-label="Nudge left"
+                onClick={() => setNudge(nudge - 0.25)}
+              >
+                −
+              </button>
+              <span className="mono small labels-nudge">{formatNudge(nudge)}</span>
+              <button
+                type="button"
+                className="btn small icon"
+                aria-label="Nudge right"
+                onClick={() => setNudge(nudge + 0.25)}
+              >
+                +
+              </button>
+              <button type="button" className="btn small" disabled={Boolean(busy)} onClick={printTest}>
+                Print alignment test
+              </button>
+            </div>
+            <p className="small muted">
+              + moves the print right (as in the preview). Saved for this printer; applies to printing only,
+              not to saved pictures.
+            </p>
+            {tested && (
+              <div className="row wrap">
+                <span className="small">Smallest number still on the sticker:</span>
+                {(["left", "right"] as const).map((side) => (
+                  <label key={side} className="small">
+                    {side}{" "}
+                    <select
+                      value={edges[side]}
+                      onChange={(e) => setEdges({ ...edges, [side]: Number(e.target.value) })}
+                    >
+                      {TICKS.map((d) => (
+                        <option key={d} value={d}>
+                          {d === 1 ? "1 (all there)" : d}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                <button type="button" className="btn small main" onClick={applyTest}>
+                  Set nudge to {formatNudge(nudgeFromTest(nudge, edges.left, edges.right))}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {error && <p className="labels-error">{error}</p>}
       </section>
     </main>

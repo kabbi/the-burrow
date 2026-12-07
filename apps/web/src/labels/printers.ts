@@ -10,6 +10,8 @@ export type PrintJob = { rasters: Raster[]; copies: number; density: number };
 export type Progress = (done: number, total: number) => void;
 
 export interface Printer {
+  /** Stable per device (serial when it has one): the key its nudge is saved under. */
+  id: string;
   /** Dots per inch the rasters must be drawn at. */
   dpi: number;
   /** What the print head can reach, in mm across (a wider label loses its edges). */
@@ -17,6 +19,8 @@ export interface Printer {
   name: string;
   /** Battery and the like, for the status line. */
   status?: string;
+  /** Head width in dots, as the printer reports it (a diagnostic for off-centre prints). */
+  headDots?: number;
   print(job: PrintJob, progress?: Progress): Promise<void>;
   disconnect(): Promise<void>;
   onDisconnect(cb: () => void): void;
@@ -32,4 +36,25 @@ export const hasWebBluetooth = () =>
 export async function connectNiimbot(): Promise<Printer> {
   const { connectNiimbot } = await import("./niimbot.ts");
   return connectNiimbot();
+}
+
+const NUDGE_KEY = "burrow.labels.nudge";
+
+/** Sideways nudge for a printer, mm (+ = right as in the preview): a steady offset it prints with. */
+export function savedNudge(id: string): number {
+  try {
+    const all = JSON.parse(localStorage.getItem(NUDGE_KEY) ?? "{}") as Record<string, number>;
+    return typeof all[id] === "number" ? all[id] : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveNudge(id: string, mm: number) {
+  try {
+    const all = JSON.parse(localStorage.getItem(NUDGE_KEY) ?? "{}") as Record<string, number>;
+    localStorage.setItem(NUDGE_KEY, JSON.stringify({ ...all, [id]: mm }));
+  } catch {
+    // Not remembered, that's all.
+  }
 }
