@@ -912,3 +912,10 @@ code geometry, and the printer sits next to the person, not next to the server.
   - _Tiny IDs_: four 25 × 15 cells to cut apart (cut marks on the edges), each ID once, ×2 or ×4.
 - Settings (template, options, darkness) are remembered in localStorage; the Bluetooth connection
   lives in a module, so it survives leaving the page.
+- **Code option** on every template: _Stitch border_ (default), _QR · link_ or _QR · ID_, for any
+  phone camera without the Burrow scanner. QR via `uqr` (MIT, no deps), ECC M, drawn at a whole
+  number of printer dots per module so it stays crisp turned and on 1-bit. The link is this
+  Burrow's own origin + `/t/<id>` (taken from the page, never written in code: a dev print points
+  at dev). No `/b/<id>` short link yet, so a link QR is version 3 (29 modules): ~11 mm at 3 dots a
+  module on the B1; an ID QR is version 1. In a flag half the QR is capped at 12 mm so the name
+  keeps ~14 mm.

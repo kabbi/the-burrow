@@ -356,3 +356,7 @@ matches your own shell's command line.
   suits plain product shots.
 - Not tried yet: a real B1 (niimbluelib's print task, the crop to 384 dots, darkness), reading a
   printed label with a phone, how the fold margin suits thick cables.
+- QR option: every template × (link, ID) rendered in the browser and decoded with OpenCV.js's
+  `QRCodeDetector` at 2×, 3× and 4×: all read, each flag half on its own. One link half read at only
+  one scale; its dots are identical to the other half's (turned 180°), which reads at all three, so
+  it's OpenCV's detector, not the label.
