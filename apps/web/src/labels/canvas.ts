@@ -1,0 +1,274 @@
+/**
+ * Drawing a label (D-045). Templates draw in millimetres on `LabelCanvas`; `finish()` gives the
+ * 1-bit raster at the printer's resolution. Lines and text are drawn 3× oversampled and cut at
+ * 50 %; pictures are dithered straight at printer pixels (oversampling would smear the dots) and
+ * laid over the result.
+ */
+import { stitchStrokes, type StitchSize } from "../scan/stitch.ts";
+import { grayOfRgba, toInk, type PictureStyle } from "./dither.ts";
+
+/** A finished label: one byte per printer dot, 1 = ink. */
+export type Raster = { width: number; height: number; dpi: number; ink: Uint8Array };
+
+export type Box = { x: number; y: number; w: number; h: number };
+
+export const FONTS = {
+  display: "'Space Grotesk', sans-serif",
+  mono: "'JetBrains Mono', monospace",
+} as const;
+
+/** Canvas fonts load lazily: wait for the label faces once before the first draw. */
+export async function loadLabelFonts() {
+  if (typeof document === "undefined" || !document.fonts) return;
+  await Promise.all([
+    document.fonts.load(`700 20px ${FONTS.display}`),
+    document.fonts.load(`600 20px ${FONTS.display}`),
+    document.fonts.load(`500 20px ${FONTS.mono}`),
+  ]);
+}
+
+const SS = 3;
+
+type Canvas2D = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+
+function makeCanvas(w: number, h: number): { canvas: OffscreenCanvas | HTMLCanvasElement; ctx: Canvas2D } {
+  if (typeof OffscreenCanvas !== "undefined") {
+    const canvas = new OffscreenCanvas(w, h);
+    return { canvas, ctx: canvas.getContext("2d", { willReadFrequently: true })! };
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  return { canvas, ctx: canvas.getContext("2d", { willReadFrequently: true })! };
+}
+
+export type TextOptions = {
+  font?: keyof typeof FONTS;
+  weight?: number;
+  /** Largest and smallest letter height to try, in mm (cap size is about 0.7 of it). */
+  max: number;
+  min: number;
+  maxLines?: number;
+  align?: "left" | "center" | "right";
+  valign?: "top" | "middle" | "bottom";
+  lineHeight?: number;
+};
+
+type Picture = {
+  img: CanvasImageSource & { width: number; height: number };
+  box: Box;
+  style: PictureStyle;
+  m: DOMMatrix;
+};
+
+export class LabelCanvas {
+  readonly w: number;
+  readonly h: number;
+  readonly dpi: number;
+  /** Device pixels per mm. */
+  readonly k: number;
+  readonly ctx: Canvas2D;
+  private readonly pictures: Picture[] = [];
+  private readonly px: { width: number; height: number };
+
+  constructor(wMm: number, hMm: number, dpi: number) {
+    this.w = wMm;
+    this.h = hMm;
+    this.dpi = dpi;
+    this.k = dpi / 25.4;
+    this.px = { width: Math.round(wMm * this.k), height: Math.round(hMm * this.k) };
+    const { ctx } = makeCanvas(this.px.width * SS, this.px.height * SS);
+    this.ctx = ctx;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, this.px.width * SS, this.px.height * SS);
+    ctx.scale(this.k * SS, this.k * SS);
+    ctx.fillStyle = "#000";
+    ctx.strokeStyle = "#000";
+  }
+
+  /** Run `draw` with the origin moved to (x, y) and turned by `quarterTurns` × 90° clockwise. */
+  at(x: number, y: number, quarterTurns: number, draw: () => void) {
+    this.ctx.save();
+    this.ctx.translate(x, y);
+    this.ctx.rotate((quarterTurns * Math.PI) / 2);
+    draw();
+    this.ctx.restore();
+  }
+
+  /** A Stitch border for `id` with its preset's top-left corner at the current origin. */
+  stitch(size: StitchSize, id: number) {
+    const c = this.ctx;
+    c.save();
+    c.lineCap = "butt";
+    c.lineJoin = "round";
+    for (const s of stitchStrokes(size, id)) {
+      c.lineWidth = s.width;
+      c.beginPath();
+      s.pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  line(x0: number, y0: number, x1: number, y1: number, width: number) {
+    const c = this.ctx;
+    c.lineWidth = width;
+    c.lineCap = "butt";
+    c.beginPath();
+    c.moveTo(x0, y0);
+    c.lineTo(x1, y1);
+    c.stroke();
+  }
+
+  /**
+   * Fit `text` into `box`: the largest size from `max` down to `min` (0.1 mm steps) whose wrapped
+   * lines fit; at `min`, the last line ends in "…". Returns the size used and the height of the
+   * lines (both 0 for no text).
+   */
+  text(text: string, box: Box, o: TextOptions): { size: number; height: number } {
+    const t = text.trim().replace(/\s+/g, " ");
+    if (!t) return { size: 0, height: 0 };
+    const c = this.ctx;
+    // Draw in oversampled pixels: tiny nominal font sizes hint badly at mm scale.
+    const s = this.k * SS;
+    const font = (size: number) => `${o.weight ?? 600} ${size * s}px ${FONTS[o.font ?? "display"]}`;
+    const lh = o.lineHeight ?? 1.12;
+    const maxLines = o.maxLines ?? 3;
+    let size = o.max;
+    let lines: string[] = [];
+    for (; size >= o.min - 1e-9; size = Math.round((size - 0.1) * 10) / 10) {
+      c.font = font(size);
+      lines = wrap(t, box.w * s, (x) => c.measureText(x).width);
+      if (lines.length <= maxLines && lines.length * size * lh <= box.h + 1e-6) break;
+    }
+    if (size < o.min) {
+      size = o.min;
+      c.font = font(size);
+      const fit = Math.max(1, Math.min(maxLines, Math.floor(box.h / (size * lh))));
+      lines = wrap(t, box.w * s, (x) => c.measureText(x).width);
+      if (lines.length > fit) {
+        lines = lines.slice(0, fit);
+        lines[fit - 1] = ellipsize(lines[fit - 1]!, box.w * s, (x) => c.measureText(x).width);
+      }
+    }
+    const blockH = lines.length * size * lh;
+    const top =
+      o.valign === "top"
+        ? box.y
+        : o.valign === "bottom"
+          ? box.y + box.h - blockH
+          : box.y + (box.h - blockH) / 2;
+    c.save();
+    c.scale(1 / s, 1 / s);
+    c.textBaseline = "alphabetic";
+    c.textAlign = o.align ?? "center";
+    const ax = o.align === "left" ? box.x : o.align === "right" ? box.x + box.w : box.x + box.w / 2;
+    lines.forEach((line, i) => {
+      // Baseline about 0.8 of the line box down, so caps sit centred in it.
+      c.fillText(line, ax * s, (top + (i + 0.5) * size * lh + size * 0.34) * s);
+    });
+    c.restore();
+    return { size, height: blockH };
+  }
+
+  /** A picture contained in `box` (keeps its aspect, centred), dithered in `style`. */
+  picture(img: Picture["img"], box: Box, style: PictureStyle) {
+    const t = this.ctx.getTransform();
+    // getTransform maps mm → oversampled pixels; keep mm → device pixels.
+    const m = new DOMMatrix([t.a / SS, t.b / SS, t.c / SS, t.d / SS, t.e / SS, t.f / SS]);
+    this.pictures.push({ img, box, style, m });
+  }
+
+  finish(): Raster {
+    const { width, height } = this.px;
+    const big = this.ctx.getImageData(0, 0, width * SS, height * SS).data;
+    const ink = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        let sum = 0;
+        for (let dy = 0; dy < SS; dy++)
+          for (let dx = 0; dx < SS; dx++) sum += big[4 * ((y * SS + dy) * width * SS + x * SS + dx)]!;
+        ink[y * width + x] = sum / (SS * SS) < 128 ? 1 : 0;
+      }
+    for (const p of this.pictures) this.drawPicture(ink, p);
+    return { width, height, dpi: this.dpi, ink };
+  }
+
+  private drawPicture(ink: Uint8Array, { img, box, style, m }: Picture) {
+    const k = this.k;
+    const scale = Math.min(box.w / img.width, box.h / img.height);
+    const fw = img.width * scale;
+    const fh = img.height * scale;
+    const fx = box.x + (box.w - fw) / 2;
+    const fy = box.y + (box.h - fh) / 2;
+    const pw = Math.max(1, Math.round(fw * k));
+    const ph = Math.max(1, Math.round(fh * k));
+    const { ctx } = makeCanvas(pw, ph);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, pw, ph);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, pw, ph);
+    const dots = toInk(grayOfRgba(ctx.getImageData(0, 0, pw, ph).data, pw, ph), style);
+    const { width, height } = this.px;
+    for (let j = 0; j < ph; j++)
+      for (let i = 0; i < pw; i++) {
+        if (!dots[j * pw + i]) continue;
+        const p = m.transformPoint(new DOMPoint(fx + (i + 0.5) / k, fy + (j + 0.5) / k));
+        const x = Math.floor(p.x);
+        const y = Math.floor(p.y);
+        if (x >= 0 && y >= 0 && x < width && y < height) ink[y * width + x] = 1;
+      }
+  }
+}
+
+/** Greedy word wrap; a word wider than the line is broken between letters. */
+export function wrap(text: string, max: number, measure: (s: string) => number): string[] {
+  const lines: string[] = [];
+  let cur = "";
+  for (const word of text.split(" ")) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (measure(next) <= max) {
+      cur = next;
+      continue;
+    }
+    if (cur) lines.push(cur);
+    cur = word;
+    while (measure(cur) > max && cur.length > 1) {
+      let n = cur.length - 1;
+      while (n > 1 && measure(cur.slice(0, n)) > max) n--;
+      lines.push(cur.slice(0, n));
+      cur = cur.slice(n);
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function ellipsize(line: string, max: number, measure: (s: string) => number): string {
+  let s = line;
+  while (s.length > 1 && measure(`${s}…`) > max) s = s.slice(0, -1);
+  return `${s.trimEnd()}…`;
+}
+
+/** A raster as a black-on-white canvas, one pixel per dot. */
+export function rasterCanvas(r: Raster): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = r.width;
+  canvas.height = r.height;
+  const ctx = canvas.getContext("2d")!;
+  const img = ctx.createImageData(r.width, r.height);
+  for (let i = 0; i < r.ink.length; i++) {
+    const v = r.ink[i] ? 0 : 255;
+    img.data[4 * i] = v;
+    img.data[4 * i + 1] = v;
+    img.data[4 * i + 2] = v;
+    img.data[4 * i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+export const rasterPng = (r: Raster) =>
+  new Promise<Blob>((ok, fail) =>
+    rasterCanvas(r).toBlob((b) => (b ? ok(b) : fail(new Error("PNG failed"))), "image/png"),
+  );

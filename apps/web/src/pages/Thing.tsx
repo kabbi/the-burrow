@@ -122,6 +122,12 @@ export function Thing() {
           ).then((r) => r && navigate(`/t/${r.thing.id}`)),
       },
       {
+        label: "Print a label",
+        icon: "print" as const,
+        hidden: !physical || isTag || Boolean(t.archivedAt),
+        run: () => void navigate(`/labels?ids=${t.id}`),
+      },
+      {
         label: "Archive",
         icon: "box" as const,
         hidden: Boolean(t.archivedAt),
@@ -147,7 +153,7 @@ export function Thing() {
           <Icon name="back" size={18} stroke={2.2} />
           Back
         </button>
-        <Menu label="More: product link, duplicate, archive" items={menuItems()} />
+        <Menu label="More: product link, duplicate, label, archive" items={menuItems()} />
       </div>
       <section className="panel thing-head">
         <a href="#pictures" className="thing-cover" aria-label="Pictures" tabIndex={isTag ? -1 : 0}>

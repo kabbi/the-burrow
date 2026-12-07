@@ -29,6 +29,7 @@ import { Account } from "./pages/Account.tsx";
 import { AuthGate } from "./components/SignIn.tsx";
 import { TerminalPage } from "./pages/Terminal.tsx";
 import { Scan } from "./pages/Scan.tsx";
+import { Labels } from "./pages/Labels.tsx";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: true, retry: 1 } },
@@ -44,6 +45,7 @@ const router = createBrowserRouter([
       { path: "/add", element: <Add /> },
       { path: "/places", element: <Places /> },
       { path: "/t/:id", element: <Thing /> },
+      { path: "/labels", element: <Labels /> },
       { path: "/papers", element: <Papers /> },
       { path: "/tidy", element: <Tidy /> },
       { path: "/account", element: <Account /> },

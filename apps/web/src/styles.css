@@ -2064,3 +2064,64 @@ a.job:hover .job-go {
 .scan-photo {
   margin-top: 12px;
 }
+
+/* ---------------------------------------------------------------- labels (D-045) */
+.labels section {
+  margin-bottom: 24px;
+}
+.labels .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.labels-thing {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+}
+.labels-thing a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.labels-option {
+  margin-top: 8px;
+}
+.labels-option > .small {
+  display: block;
+  margin-bottom: 4px;
+}
+.labels-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.labels-sheet figure {
+  margin: 0;
+  max-width: 100%;
+}
+.labels-sheet img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--line, #ddd);
+  background: #fff;
+}
+.labels-sheet figcaption {
+  margin-top: 4px;
+}
+.labels-settings {
+  margin-top: 12px;
+  gap: 20px;
+}
+.labels-settings input[type="number"] {
+  width: 4em;
+}
+.labels-error {
+  color: var(--bad, #b00020);
+}

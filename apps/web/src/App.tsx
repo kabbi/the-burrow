@@ -20,6 +20,7 @@ export const WORKSHOP: { group: string; items: { to: string; label: string; icon
     items: [
       { to: "/workshop/kinds", label: "Kinds & fields", icon: "kinds" },
       { to: "/workshop/tags", label: "Tags", icon: "tag" },
+      { to: "/labels", label: "Labels", icon: "print" },
     ],
   },
   {

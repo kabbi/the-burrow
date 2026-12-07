@@ -1,0 +1,196 @@
+import { createRequire } from "node:module";
+import { beforeAll, describe, expect, it } from "vitest";
+import type * as CV from "@techstark/opencv-js";
+import {
+  decodeStitch,
+  linkCounts,
+  STITCH_SIZES,
+  stitchStrokes,
+  type StitchSize,
+} from "../src/scan/stitch.ts";
+import { atkinson, autoLevels, otsu, toInk, type Gray } from "../src/labels/dither.ts";
+import { wrap } from "../src/labels/canvas.ts";
+import { stickers, TEMPLATES } from "../src/labels/templates.ts";
+
+let cv: typeof CV;
+beforeAll(async () => {
+  const mod = createRequire(import.meta.url)("@techstark/opencv-js") as typeof CV & {
+    onRuntimeInitialized?: () => void;
+  };
+  if (!mod.Mat) await new Promise<void>((r) => (mod.onRuntimeInitialized = r));
+  cv = mod;
+});
+
+type Pt = [number, number];
+
+/**
+ * Rasterise a Stitch border the way a thermal printer would: 1 bit per dot at `dpi`, on white
+ * paper with `pad` mm around it, optionally turned a quarter. Strokes are filled as quads (with
+ * round joins at polyline corners), sampled at dot centres.
+ */
+function render(size: StitchSize, id: number, dpi: number, quarter = false, pad = 6): CV.Mat {
+  const k = dpi / 25.4;
+  const [W, H] = quarter ? [size.h, size.w] : [size.w, size.h];
+  const w = Math.round((W + 2 * pad) * k);
+  const h = Math.round((H + 2 * pad) * k);
+  const img = new Uint8Array(w * h).fill(255);
+  const toPx = ([x, y]: Pt): Pt => {
+    const [u, v] = quarter ? [size.h - y, x] : [x, y]; // turned 90° clockwise
+    return [(u + pad) * k, (v + pad) * k];
+  };
+  const fill = (poly: Pt[]) => {
+    const xs = poly.map((p) => p[0]);
+    const ys = poly.map((p) => p[1]);
+    for (
+      let y = Math.max(0, Math.floor(Math.min(...ys)));
+      y <= Math.min(h - 1, Math.ceil(Math.max(...ys)));
+      y++
+    )
+      for (
+        let x = Math.max(0, Math.floor(Math.min(...xs)));
+        x <= Math.min(w - 1, Math.ceil(Math.max(...xs)));
+        x++
+      ) {
+        const px = x + 0.5;
+        const py = y + 0.5;
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const [xi, yi] = poly[i]!;
+          const [xj, yj] = poly[j]!;
+          if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+        }
+        if (inside) img[y * w + x] = 0;
+      }
+  };
+  for (const s of stitchStrokes(size, id)) {
+    const pts = s.pts.map(toPx);
+    const r = (s.width * k) / 2;
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1]!, pts[i]!];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const n: Pt = [(-(b[1] - a[1]) / L) * r, ((b[0] - a[0]) / L) * r];
+      fill([
+        [a[0] + n[0], a[1] + n[1]],
+        [b[0] + n[0], b[1] + n[1]],
+        [b[0] - n[0], b[1] - n[1]],
+        [a[0] - n[0], a[1] - n[1]],
+      ]);
+      if (i < pts.length - 1)
+        fill(
+          Array.from({ length: 12 }, (_, t): Pt => [
+            b[0] + r * Math.cos((t * Math.PI) / 6),
+            b[1] + r * Math.sin((t * Math.PI) / 6),
+          ]),
+        );
+    }
+  }
+  return cv.matFromArray(h, w, cv.CV_8UC1, [...img]);
+}
+
+const LABEL_SIZES = STITCH_SIZES.filter((s) => (s.w === 30 && s.h === 18) || (s.w === 50 && s.h === 30));
+
+describe("stitch frames for printed labels", () => {
+  it("has the label presets, with 36 links each", () => {
+    expect(LABEL_SIZES).toHaveLength(2);
+    for (const s of LABEL_SIZES) expect(linkCounts(s).reduce((a, b) => a + b)).toBe(36);
+  });
+
+  // 203 dpi is the Niimbot B1; 24×12 is the tiny-ID cell, the smallest thing we print.
+  const sizes = [
+    [30, 18],
+    [50, 30],
+    [24, 12],
+  ] as const;
+  const cases = sizes.flatMap(([w, h]) =>
+    [1, 42, 334, 9999].flatMap((id) => [false, true].map((quarter) => ({ w, h, id, quarter }))),
+  );
+
+  it.each(cases)("reads $w×$h B-$id at 203 dpi (turned: $quarter)", ({ w, h, id, quarter }) => {
+    const size = STITCH_SIZES.find((s) => s.w === w && s.h === h)!;
+    const gray = render(size, id, 203, quarter);
+    const got = decodeStitch(cv, gray);
+    gray.delete();
+    expect(got.map((f) => f.id)).toEqual([id]);
+  });
+});
+
+describe("dithering", () => {
+  const ramp: Gray = {
+    width: 64,
+    height: 16,
+    data: Float32Array.from({ length: 64 * 16 }, (_, i) => (i % 64) * 4),
+  };
+
+  it("keeps a ramp's tone: more ink on the dark side", () => {
+    const ink = atkinson(ramp);
+    const share = (x0: number, x1: number) => {
+      let n = 0;
+      for (let y = 0; y < 16; y++) for (let x = x0; x < x1; x++) n += ink[y * 64 + x]!;
+      return n / (16 * (x1 - x0));
+    };
+    expect(share(0, 8)).toBeGreaterThan(0.8);
+    expect(share(56, 64)).toBeLessThan(0.2);
+  });
+
+  it("stretches a flat photo to full range", () => {
+    const flat: Gray = { ...ramp, data: ramp.data.map((v) => 100 + v / 5) };
+    const out = autoLevels(flat);
+    expect(Math.min(...out.data)).toBe(0);
+    expect(Math.max(...out.data)).toBe(255);
+  });
+
+  it("cuts a two-tone picture between its tones", () => {
+    const two: Gray = {
+      width: 10,
+      height: 1,
+      data: Float32Array.from([20, 20, 20, 20, 20, 220, 220, 220, 220, 220]),
+    };
+    const t = otsu(two);
+    expect(t).toBeGreaterThanOrEqual(20);
+    expect(t).toBeLessThan(220);
+    // "bold" blurs first, so only the dots away from the edge are sure.
+    const ink = [...toInk(two, "bold")];
+    expect(ink.slice(0, 3)).toEqual([1, 1, 1]);
+    expect(ink.slice(6)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("draws only edges in outline style", () => {
+    const sq: Gray = {
+      width: 40,
+      height: 40,
+      data: Float32Array.from({ length: 1600 }, (_, i) => {
+        const x = i % 40;
+        const y = Math.floor(i / 40);
+        return x > 10 && x < 30 && y > 10 && y < 30 ? 0 : 255;
+      }),
+    };
+    const ink = toInk(sq, "outline");
+    expect(ink[20 * 40 + 20]).toBe(0); // inside stays paper
+    expect(ink[0]).toBe(0);
+    expect(ink.reduce((a, b) => a + b, 0)).toBeGreaterThan(40);
+  });
+});
+
+describe("layout helpers", () => {
+  const mono = (s: string) => s.length;
+  it("wraps words and breaks words longer than a line", () => {
+    expect(wrap("charging cable for massage pillow", 12, mono)).toEqual([
+      "charging",
+      "cable for",
+      "massage",
+      "pillow",
+    ]);
+    expect(wrap("supercalifragilistic", 8, mono)).toEqual(["supercal", "ifragili", "stic"]);
+  });
+
+  it("puts four things on a tiny-ID sticker, repeating when asked", () => {
+    const tiny = TEMPLATES.find((t) => t.id === "tiny-ids")!;
+    expect(stickers(tiny, ["a", "b", "c", "d", "e"], { each: "1" })).toEqual([
+      ["a", "b", "c", "d"],
+      ["e", null, null, null],
+    ]);
+    expect(stickers(tiny, ["a"], { each: "4" })).toEqual([["a", "a", "a", "a"]]);
+    const cable = TEMPLATES.find((t) => t.id === "cable-name")!;
+    expect(stickers(cable, ["a", "b"], {})).toEqual([["a"], ["b"]]);
+  });
+});
