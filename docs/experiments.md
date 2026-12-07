@@ -360,3 +360,7 @@ matches your own shell's command line.
   `QRCodeDetector` at 2×, 3× and 4×: all read, each flag half on its own. One link half read at only
   one scale; its dots are identical to the other half's (turned 180°), which reads at all three, so
   it's OpenCV's detector, not the label.
+- Real B1 (owner): frames cut off on one side, the same side every time. Margins → 2.5 mm, new
+  frames 27×15 / 45×27 / 21×11, nudge + alignment test (D-045). Rendered again: ink starts ≥ 2.5 mm
+  from both sides on every template; all Stitch and QR codes still read (each flag half alone too).
+  Not yet: the test sticker on the real printer, and what nudge it ends up needing.

@@ -896,11 +896,23 @@ code geometry, and the printer sits next to the person, not next to the server.
   at printer dots (`dither.ts`: Atkinson after auto levels, or bold = blur + Otsu, or outline =
   Sobel). Drawn at the connected printer's dpi (203 for the B1 until one connects). The B1's head
   is 48 mm, so a 50 mm label loses ~1 mm each side; the driver crops to the head.
-- **Every label carries the ID twice**: small mono text, and a Stitch border (D-042). Two presets
-  were added, both landscape (a turned frame is the same code): **30 × 18** (one half of a cable
-  flag) and **50 × 30** (a whole sticker). Tiny IDs use the kit's 24 × 12. The scanner knows all of
-  them. Content keeps clear of the border (≥ 1.3 mm in a flag half, 2.4 mm on 50 × 30): the
-  scanner closes the open links (1.4 mm gaps on 50 × 30) to find the frame, and text closer than
+- **Ink stays 2.5 mm off a sticker's sides** (`SIDE` in templates.ts), 1.5 mm off top and bottom.
+  The first frames used the kit's insets and sat 0.15–0.3 mm inside the printable area; the
+  owner's B1 printed them shifted to one side, consistently, and the frame fell off the sticker.
+  The print moves with the head, so for ink to fall off the sticker the image sat >1.2 mm off
+  centre: more than roll play, so likely the image's placement on the head. Hence also:
+- **A sideways nudge per printer** (± 0.25 mm steps, saved in localStorage under the printer's
+  serial): rasters are shifted by whole dots before printing; saved pictures are not shifted.
+- **An alignment test sticker** (`alignment.ts`): ticks 1–4 mm in from each side edge, in a
+  staircase with their numbers. Peeled, the smallest tick still on the sticker on each side gives
+  the correction (`nudgeFromTest`); the test is printed with the current nudge, so corrections add
+  up. The status line shows the head width the printer reports, to spot a wrong crop.
+- **Every label carries the ID twice**: small mono text, and a Stitch border (D-042). Three
+  presets were added, frames drawn inside the sticker (small inset; the margin is where they're
+  drawn), all landscape (a turned frame is the same code): **27 × 15** (one half of a cable flag),
+  **45 × 27** (a whole sticker), **21 × 11** (a tiny-ID cell). The scanner knows all of them. (The
+  first try used 30 × 18 and 50 × 30 frames at the sticker's edge; dropped with the margins below.) Content keeps clear of the border (≥ 1.3 mm in a flag half, 2.4 mm on a full sticker):
+  the scanner closes the open links (~1.3 mm gaps there) to find the frame, and text closer than
   that merged into it and the label didn't read.
 - **Templates**:
   - _Cable · name_ / _Cable · picture_: the middle 14 mm wraps the cable (up to ~4.5 mm thick); the
