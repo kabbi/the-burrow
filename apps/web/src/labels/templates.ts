@@ -1,6 +1,7 @@
 /**
  * Label templates (D-045), level 0: layouts in code. Each draws one sticker in millimetres on a
- * LabelCanvas. Every label carries its thing's ID as small text and as a Stitch border (D-042).
+ * LabelCanvas. Every label carries its thing's ID as small text and as a code: a Stitch border
+ * (D-042), or a plain QR code (the thing's link, or just its ID) for any phone camera.
  *
  * To add one: give it the media it fits, how many things go on one sticker, its options, and a
  * `draw`. Media and printers are separate (media.ts, printers/), so a template works on any printer
@@ -47,6 +48,23 @@ const STYLE_CHOICES: Choice[] = PICTURE_STYLES.map((s) => ({
   label: { dither: "Dithered photo", bold: "Bold shape", outline: "Outline" }[s],
 }));
 
+/** Where QR links point: this Burrow's own address (so a dev print points at dev). */
+export const linkBase = () => globalThis.location?.origin ?? "";
+
+const CODE: TemplateOption = {
+  key: "code",
+  label: "Code",
+  kind: "choice",
+  choices: [
+    { value: "stitch", label: "Stitch border" },
+    { value: "qr-link", label: "QR · link" },
+    { value: "qr-id", label: "QR · ID" },
+  ],
+  default: "stitch",
+};
+const isQr = (o: Options) => o.code === "qr-link" || o.code === "qr-id";
+const qrText = (t: LabelThing, o: Options) => (o.code === "qr-link" ? `${linkBase()}/t/${t.id}` : t.id);
+
 /** The ID in small mono type, tucked into a corner of `box`. */
 function idTag(
   l: LabelCanvas,
@@ -91,16 +109,36 @@ function cableFlag(l: LabelCanvas, t: LabelThing, half: (l: LabelCanvas, t: Labe
 const HALF_BOX: Box = { x: 3.4, y: 3.2, w: 23.2, h: 9.6 };
 const HALF_ID: Box = { x: 3.4, y: 12.9, w: 23.2, h: 1.9 };
 
+/**
+ * A flag half with a QR code instead of the border: the code on the left, at most 12 mm (the outer 1.6 mm stays
+ * clear: the B1's head misses the label's outer millimetre), the rest beside it. Returns the box
+ * left for content and the ID line under it.
+ */
+function qrHalf(l: LabelCanvas, t: LabelThing, o: Options): { box: Box; id: Box } {
+  const m = 1.6;
+  // At most 12 mm, so the name keeps ~14 mm beside it (a link at 3 dots a module is ~11 mm).
+  const q = l.qr(qrText(t, o), { x: m, y: m, w: 12, h: 18 - 2 * m });
+  const x = m + q.size + 1.6;
+  const w = FLAG_HALF.w - m - x;
+  return { box: { x, y: m, w, h: 18 - 2 * m - 2.3 }, id: { x, y: 18 - m - 1.9, w, h: 1.9 } };
+}
+
 const cableName: Template = {
   id: "cable-name",
   name: "Cable · name",
   hint: "Folds around a cable; the name on both sides.",
   media: ["50x30"],
   perSticker: 1,
-  options: [],
-  draw: (l, [t]) => {
+  options: [CODE],
+  draw: (l, [t], o) => {
     if (!t) return;
     cableFlag(l, t, (l, t) => {
+      if (isQr(o)) {
+        const { box, id } = qrHalf(l, t, o);
+        l.text(t.name, box, { max: 3.6, min: 1.6, maxLines: 4 });
+        idTag(l, t.id, id);
+        return;
+      }
       l.stitch(FLAG_HALF, t.seq);
       l.text(t.name, HALF_BOX, { max: 4.4, min: 1.8, maxLines: 3 });
       idTag(l, t.id, HALF_ID);
@@ -114,17 +152,23 @@ const cablePicture: Template = {
   hint: "Folds around a cable; a picture of what it belongs to (its own picture if it has no link).",
   media: ["50x30"],
   perSticker: 1,
-  options: [{ key: "style", label: "Picture", kind: "choice", choices: STYLE_CHOICES, default: "dither" }],
+  options: [
+    { key: "style", label: "Picture", kind: "choice", choices: STYLE_CHOICES, default: "dither" },
+    CODE,
+  ],
   pictures: (t) => [t.owner?.picture ?? t.picture],
   draw: (l, [t], o, img) => {
     if (!t) return;
     const url = t.owner?.picture ?? t.picture;
     const pic = url ? img.get(url) : undefined;
     cableFlag(l, t, (l, t) => {
-      l.stitch(FLAG_HALF, t.seq);
-      if (pic) l.picture(pic, HALF_BOX, o.style as PictureStyle);
-      else l.text(t.owner?.name ?? t.name, HALF_BOX, { max: 4.4, min: 1.8, maxLines: 3 });
-      idTag(l, t.id, HALF_ID);
+      let box = HALF_BOX;
+      let id = HALF_ID;
+      if (isQr(o)) ({ box, id } = qrHalf(l, t, o));
+      else l.stitch(FLAG_HALF, t.seq);
+      if (pic) l.picture(pic, box, o.style as PictureStyle);
+      else l.text(t.owner?.name ?? t.name, box, { max: 4.4, min: 1.6, maxLines: 4 });
+      idTag(l, t.id, id);
     });
   },
 };
@@ -144,13 +188,22 @@ const nameFields: Template = {
       choices: [{ value: "none", label: "None" }, ...STYLE_CHOICES],
       default: "none",
     },
+    CODE,
   ],
   pictures: (t, o) => (o.picture === "none" ? [] : [t.picture]),
   draw: (l, [t], o, img) => {
     if (!t) return;
-    l.stitch(FULL_50x30, t.seq);
-    // 2.4 mm clear of the border's inner edge: its open links are ~1.4 mm gaps (see HALF_BOX).
-    let box: Box = { x: 4.4, y: 4.3, w: l.w - 8.8, h: l.h - 8.6 };
+    let box: Box;
+    if (isQr(o)) {
+      // QR on the right; 2.2 mm margins keep it inside the head's 48 mm.
+      box = { x: 2.2, y: 2.2, w: l.w - 4.4, h: l.h - 4.4 };
+      const q = l.qr(qrText(t, o), { x: box.x + box.w - 18, y: box.y, w: 18, h: box.h }, "right");
+      box = { ...box, w: box.w - q.size - 1.8 };
+    } else {
+      l.stitch(FULL_50x30, t.seq);
+      // 2.4 mm clear of the border's inner edge: its open links are ~1.4 mm gaps (see HALF_BOX).
+      box = { x: 4.4, y: 4.3, w: l.w - 8.8, h: l.h - 8.6 };
+    }
     const pic = o.picture !== "none" && t.picture ? img.get(t.picture) : undefined;
     if (pic) {
       l.picture(pic, { x: box.x, y: box.y, w: 15, h: box.h }, o.picture as PictureStyle);
@@ -209,13 +262,27 @@ const tinyIds: Template = {
       ],
       default: "1",
     },
+    CODE,
   ],
   repeat: (o) => Number(o.each) || 1,
-  draw: (l, things) => {
+  draw: (l, things, o) => {
     const cw = l.w / 2;
     const ch = l.h / 2;
     things.forEach((t, i) => {
       if (!t) return;
+      if (isQr(o)) {
+        // QR left, ID right; 1.6 mm clear of the cell edges (and of the head's blind margin).
+        const cx = (i % 2) * cw;
+        const cy = Math.floor(i / 2) * ch;
+        const q = l.qr(qrText(t, o), { x: cx + 1.6, y: cy + 1.6, w: ch - 3.2, h: ch - 3.2 });
+        const x = cx + 1.6 + q.size + 1;
+        l.text(
+          t.id,
+          { x, y: cy + 1.6, w: cx + cw - 1.2 - x, h: ch - 3.2 },
+          { max: 3.6, min: 1.6, maxLines: 1, weight: 700 },
+        );
+        return;
+      }
       const x = (i % 2) * cw + (cw - TINY.w) / 2;
       const y = Math.floor(i / 2) * ch + (ch - TINY.h) / 2;
       l.at(x, y, 0, () => {

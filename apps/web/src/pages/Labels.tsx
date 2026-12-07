@@ -14,6 +14,7 @@ import {
   type Images,
   type Options,
   type Template,
+  linkBase,
 } from "../labels/templates.ts";
 
 const KEY = "burrow.labels";
@@ -241,7 +242,7 @@ export function Labels() {
           ))}
         </div>
         <p className="small muted">
-          {template.hint} {media.name}.
+          {template.hint} {media.name}.{options.code === "qr-link" && ` QR codes open ${linkBase()}/t/<id>.`}
         </p>
         {template.options.map((o) => (
           <div key={o.key} className="labels-option">

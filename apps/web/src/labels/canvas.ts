@@ -1,9 +1,10 @@
 /**
  * Drawing a label (D-045). Templates draw in millimetres on `LabelCanvas`; `finish()` gives the
  * 1-bit raster at the printer's resolution. Lines and text are drawn 3× oversampled and cut at
- * 50 %; pictures are dithered straight at printer pixels (oversampling would smear the dots) and
- * laid over the result.
+ * 50 %; pictures and QR codes are made straight at printer dots (oversampling would smear them)
+ * and laid over the result.
  */
+import { encode } from "uqr";
 import { stitchStrokes, type StitchSize } from "../scan/stitch.ts";
 import { grayOfRgba, toInk, type PictureStyle } from "./dither.ts";
 
@@ -61,6 +62,9 @@ type Picture = {
   m: DOMMatrix;
 };
 
+/** Ink at printer resolution: `pw × ph` dots whose top-left is at (x, y) mm in the frame `m`. */
+type Dots = { dots: Uint8Array; pw: number; ph: number; x: number; y: number; m: DOMMatrix };
+
 export class LabelCanvas {
   readonly w: number;
   readonly h: number;
@@ -69,6 +73,7 @@ export class LabelCanvas {
   readonly k: number;
   readonly ctx: Canvas2D;
   private readonly pictures: Picture[] = [];
+  private readonly bitmaps: Dots[] = [];
   private readonly px: { width: number; height: number };
 
   constructor(wMm: number, hMm: number, dpi: number) {
@@ -171,12 +176,43 @@ export class LabelCanvas {
     return { size, height: blockH };
   }
 
+  /** The current frame, mm → printer dots (getTransform gives oversampled pixels). */
+  private frame(): DOMMatrix {
+    const t = this.ctx.getTransform();
+    return new DOMMatrix([t.a / SS, t.b / SS, t.c / SS, t.d / SS, t.e / SS, t.f / SS]);
+  }
+
   /** A picture contained in `box` (keeps its aspect, centred), dithered in `style`. */
   picture(img: Picture["img"], box: Box, style: PictureStyle) {
-    const t = this.ctx.getTransform();
-    // getTransform maps mm → oversampled pixels; keep mm → device pixels.
-    const m = new DOMMatrix([t.a / SS, t.b / SS, t.c / SS, t.d / SS, t.e / SS, t.f / SS]);
-    this.pictures.push({ img, box, style, m });
+    this.pictures.push({ img, box, style, m: this.frame() });
+  }
+
+  /**
+   * A QR code for `text`, as big as fits in `box` using a whole number of printer dots per module
+   * (crisp on a 1-bit printer, even turned), centred vertically and placed left, centre or right.
+   * No quiet zone is drawn: leave a couple of modules of paper around it. Returns its side in mm
+   * and dots per module.
+   */
+  qr(
+    text: string,
+    box: Box,
+    align: "left" | "center" | "right" = "left",
+  ): { size: number; dotsPerModule: number } {
+    const { data, size: n } = encode(text, { ecc: "M", border: 0 });
+    const d = Math.max(1, Math.floor((Math.min(box.w, box.h) * this.k) / n));
+    const side = (n * d) / this.k;
+    const x =
+      align === "left" ? box.x : align === "right" ? box.x + box.w - side : box.x + (box.w - side) / 2;
+    const y = box.y + (box.h - side) / 2;
+    const pw = n * d;
+    const dots = new Uint8Array(pw * pw);
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++) {
+        if (!data[r]![c]) continue;
+        for (let dy = 0; dy < d; dy++) dots.fill(1, (r * d + dy) * pw + c * d, (r * d + dy) * pw + c * d + d);
+      }
+    this.bitmaps.push({ dots, pw, ph: pw, x, y, m: this.frame() });
+    return { size: side, dotsPerModule: d };
   }
 
   finish(): Raster {
@@ -190,11 +226,12 @@ export class LabelCanvas {
           for (let dx = 0; dx < SS; dx++) sum += big[4 * ((y * SS + dy) * width * SS + x * SS + dx)]!;
         ink[y * width + x] = sum / (SS * SS) < 128 ? 1 : 0;
       }
-    for (const p of this.pictures) this.drawPicture(ink, p);
+    for (const p of this.pictures) this.stamp(ink, this.dither(p));
+    for (const b of this.bitmaps) this.stamp(ink, b);
     return { width, height, dpi: this.dpi, ink };
   }
 
-  private drawPicture(ink: Uint8Array, { img, box, style, m }: Picture) {
+  private dither({ img, box, style, m }: Picture): Dots {
     const k = this.k;
     const scale = Math.min(box.w / img.width, box.h / img.height);
     const fw = img.width * scale;
@@ -209,6 +246,12 @@ export class LabelCanvas {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, 0, 0, pw, ph);
     const dots = toInk(grayOfRgba(ctx.getImageData(0, 0, pw, ph).data, pw, ph), style);
+    return { dots, pw, ph, x: fx, y: fy, m };
+  }
+
+  /** Lay dots over the label: each one lands on the printer dot under its centre. */
+  private stamp(ink: Uint8Array, { dots, pw, ph, x: fx, y: fy, m }: Dots) {
+    const k = this.k;
     const { width, height } = this.px;
     for (let j = 0; j < ph; j++)
       for (let i = 0; i < pw; i++) {
