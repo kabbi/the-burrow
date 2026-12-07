@@ -101,7 +101,8 @@ Loosely ordered. ✓ = done in some form.
   "how many" when dragging a stack on the Places tree (it moves all today), and splitting from the
   Telegram bot.
 - Touch drag & drop on the Places tree (HTML5 DnD is desktop-only), or a "move here" mode on phones.
-- Print a label sheet for a container and everything in it.
+- Print a label sheet for a container and everything in it (`/labels?ids=` takes a list; a
+  "label everything inside" button would fill it).
 - Duplicate (✓ D-038). Still open: "with what's inside" (a kit box with its parts); fields that
   belong to one object (serial no.) are copied today; a per-field "not copied" flag in the schema
   could skip them; "Duplicate ×3" for a batch of prints.
@@ -127,7 +128,7 @@ Loosely ordered. ✓ = done in some form.
 
 - Check digit on IDs for hand-typed labels (Damm algorithm).
 - (Retired with HomeBox, D-010) HomeBox write-back. Only revisit as a push-only mirror if useful.
-- Label printing (QR + ID); HomeBox has a labelmaker endpoint.
+- (Done: D-045) Label printing. Follow-ups under "Labels (D-045)".
 - PWA + offline read-only cache for the phone.
 - Websocket/SSE live updates when readers start producing events.
 - Dark mode (tokens are ready for it).
@@ -200,3 +201,17 @@ Loosely ordered. ✓ = done in some form.
 - Turn a shelf read into an action: "these N things are here" (move them to the place in view).
 - If 11 MB is too much: a pure-TS pipeline (integral-image threshold, contour trace, direct
   ellipse fit), validated against the same fixtures.
+
+## Labels (D-045), after level 0
+
+- Level 1 editor: pick size, layout archetype and slot bindings (fields, link paths), live preview
+  on real things. Build it once real prints show which knobs matter.
+- Fold margin per cable thickness (presets for thicker flags), and a bigger picture in flag halves
+  (the ID line takes height; put it beside the picture).
+- Background removal (rembg) before dithering, so device photos become clean silhouettes.
+- Read the loaded roll from the printer (Niimbot rolls carry RFID: `fetchRfidInfo`) and pick media.
+- More media (P-touch 12/24 mm tape, Brother 62 mm) and a print bridge `Printer` for network
+  printers.
+- Reconnect to a known printer without the picker (`navigator.bluetooth.getDevices()`, behind a
+  Chrome flag today).
+- Remember "label printed" on the thing (an event), and a "needs a label" list in Tidy up.

@@ -342,3 +342,17 @@ matches your own shell's command line.
   reads all four at ~0.7 s a frame (2.4 s before the two speed-ups); Stitch + all codes ~0.6 s;
   one round look, first code ~130 ms.
 - Not tried yet: a real phone, real prints, P-touch tape.
+
+## 2026-12-07 · Label printing (D-045), dev
+
+- Node: the Stitch strokes drawn by `stitchStrokes`, rasterised at 203 dpi (1 bit per dot) for
+  30 × 18, 50 × 30 and 24 × 12, IDs 1, 42, 334, 9999, upright and turned: all 24 read.
+- Browser (agent-browser, dev, no printer): the rasters the page actually made, decoded in Node with
+  the scanner: every sticker of every template reads, each cable flag half on its own too.
+- First try of Name & fields did **not** read: the name sat 1.3 mm from the border, and closing the
+  1.4 mm open-link gaps merged it into the frame. 2.4 mm clearance fixed it (the flag halves have
+  0.7 mm gaps and keep 1.3 mm).
+- Picture styles on PCB photos: dithered reads best; bold goes blobby on busy boards; outline only
+  suits plain product shots.
+- Not tried yet: a real B1 (niimbluelib's print task, the crop to 384 dots, darkness), reading a
+  printed label with a phone, how the fold margin suits thick cables.

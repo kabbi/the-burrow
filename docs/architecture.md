@@ -137,6 +137,10 @@ on phones (≤ 720 px); Workshop pages share a side nav.
   `scan.ts` runs either or both, first code or all), run by OpenCV.js in `scan.worker.ts`;
   `pages/Scan.tsx` is the camera page (Workshop › Experiments › Code scanner). Tests in `test/` run
   the same decoders in Node against the kit's fixtures.
+- `labels/` (D-045): label printing. `media.ts` (stock sizes), `templates.ts` (layouts in mm),
+  `canvas.ts` (draws to 1-bit rasters at printer dpi), `dither.ts` (pictures), `data.ts` (what a
+  label shows: fields, cover, the owner's cover through `accessory_of`), `printers.ts` +
+  `niimbot.ts` (Web Bluetooth via niimbluelib, loaded on demand). `pages/Labels.tsx` is `/labels`.
 - API page (`/integrations`): tokens, and the reference rendered from `/api/v1/openapi.json`.
 - Pages: Places (tree with counts, drag to move, D-016; or Finder-style columns, D-021), Schema (kinds, fields, link types),
   Tags (tree), Database (D-009). `PathView` shows spots and folds long paths on cards.

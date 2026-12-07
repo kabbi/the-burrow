@@ -877,3 +877,38 @@ placed through a fixed PERM. Five presets (24×12, 36×12, 50×24, 62×29, 85×5
   places still skip field gaps), so it appears under "Not placed yet" and in Tidy up's place job.
 - Rooms (and kinds under `room`) never have a `where` gap. A place inside a non-place still shows
   at the top so it isn't lost.
+
+## D-045 · Label printing, level 0: templates in code, a Niimbot over Web Bluetooth (2026-12-07)
+
+Print labels from the web app (`/labels?ids=…`; a thing's More menu › Print a label; Workshop ›
+Labels). Everything happens in the browser: Burrow already has the data, the pictures and the
+code geometry, and the printer sits next to the person, not next to the server.
+
+- **Three separate parts** in `apps/web/src/labels/`, so a new printer or roll touches one of them:
+  - _Media_ (`media.ts`): the loaded stock, mm across the head × along the feed. Today 50 × 30.
+  - _Templates_ (`templates.ts`): layouts in code (level 0, no editor yet). Each names the media it
+    fits, how many things share a sticker, its options, and draws in mm on `LabelCanvas`.
+  - _Printers_ (`printers.ts`): take finished 1-bit rasters at their own dpi. Niimbot over Web
+    Bluetooth through niimbluelib 0.50 (MIT; loaded on demand, 30 kB gzip; Chromium on
+    https/localhost), plus "Save pictures" and the phone's share sheet. A network print bridge
+    (brother_ql, CUPS) would be one more `Printer`.
+- **Rendering** (`canvas.ts`): lines and text 3× oversampled, cut at 50 %; pictures dithered straight
+  at printer dots (`dither.ts`: Atkinson after auto levels, or bold = blur + Otsu, or outline =
+  Sobel). Drawn at the connected printer's dpi (203 for the B1 until one connects). The B1's head
+  is 48 mm, so a 50 mm label loses ~1 mm each side; the driver crops to the head.
+- **Every label carries the ID twice**: small mono text, and a Stitch border (D-042). Two presets
+  were added, both landscape (a turned frame is the same code): **30 × 18** (one half of a cable
+  flag) and **50 × 30** (a whole sticker). Tiny IDs use the kit's 24 × 12. The scanner knows all of
+  them. Content keeps clear of the border (≥ 1.3 mm in a flag half, 2.4 mm on 50 × 30): the
+  scanner closes the open links (1.4 mm gaps on 50 × 30) to find the frame, and text closer than
+  that merged into it and the label didn't read.
+- **Templates**:
+  - _Cable · name_ / _Cable · picture_: the middle 14 mm wraps the cable (up to ~4.5 mm thick); the
+    two 18 × 30 ends stick back to back. Each end is a 30 × 18 label turned so its top faces the
+    cable, so a flag hanging from a cable reads upright on both sides. The picture is the cover of
+    what the cable is an `accessory of` (else `part of`), else its own.
+  - _Name & fields_: name, up to four picked short fields (default model, serial, bought on), an
+    optional picture.
+  - _Tiny IDs_: four 25 × 15 cells to cut apart (cut marks on the edges), each ID once, ×2 or ×4.
+- Settings (template, options, darkness) are remembered in localStorage; the Bluetooth connection
+  lives in a module, so it survives leaving the page.
