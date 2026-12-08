@@ -199,6 +199,29 @@ main.page.narrow {
   max-width: 1080px;
 }
 
+/* Offline (D-047): the screen shows the saved copy, read-only. */
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px var(--gutter);
+  background: var(--warn-tint);
+  color: var(--warn);
+  font-size: 14px;
+}
+.offline-banner svg {
+  flex: none;
+}
+@media (max-width: 720px) {
+  /* No top bar on phones: the banner stays in view itself. */
+  .offline-banner {
+    position: sticky;
+    top: 0;
+    z-index: 11;
+    padding: max(8px, env(safe-area-inset-top)) 16px 8px;
+  }
+}
+
 /* Phones: no top bar; a tab bar at the bottom with the main action in the middle. */
 .tabbar {
   display: none;

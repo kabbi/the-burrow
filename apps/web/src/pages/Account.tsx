@@ -8,6 +8,7 @@ import { timeAgo } from "../lib/hooks.ts";
 import { useToast } from "../lib/toast.tsx";
 import { PageHead, SecHead } from "../ui/parts.tsx";
 import { passkeysWork } from "../components/SignIn.tsx";
+import { forgetOfflineCopy, offlineAvailable, packStatus, syncOffline } from "../lib/offline.ts";
 
 // Your account and the household (D-032). No access control yet: everyone signed in may add people.
 
@@ -44,6 +45,7 @@ export function Account() {
     );
   const signOut = async () => {
     await post("/auth/logout");
+    await forgetOfflineCopy();
     qc.clear();
     qc.setQueryData<AuthState>(["auth"], { auth: true, needsSetup: false, me: null });
   };
@@ -67,6 +69,7 @@ export function Account() {
         <Password me={me} />
         <Telegram me={me} />
         <Devices me={me} />
+        <OfflineCopy />
       </div>
       <People me={me} />
     </main>
@@ -335,6 +338,52 @@ function Devices({ me }: { me: Me }) {
         >
           Sign out everywhere else
         </button>
+      )}
+    </section>
+  );
+}
+
+/** This device's read-only copy for when Burrow can't be reached (D-047). */
+function OfflineCopy() {
+  const toast = useToast();
+  const [status, setStatus] = useState(packStatus);
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="panel stack">
+      <SecHead title="Offline" />
+      {!offlineAvailable() ? (
+        <p className="muted" style={{ margin: 0 }}>
+          This browser keeps no offline copy. Install Burrow on your phone (Add to Home Screen) and it keeps
+          one: everything you can look at, read-only, plus small pictures.
+        </p>
+      ) : (
+        <>
+          <p style={{ margin: 0 }}>
+            {status
+              ? `This device keeps ${status.things} things and ${status.pictures} pictures for offline use, saved ${timeAgo(status.builtAt)}.`
+              : "No offline copy on this device yet."}{" "}
+            <span className="muted">Read-only: changes need the server. Signing out deletes it.</span>
+          </p>
+          <button
+            type="button"
+            className="btn"
+            style={{ alignSelf: "flex-start" }}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                setStatus(await syncOffline());
+                toast({ text: "Offline copy is up to date" });
+              } catch {
+                toast({ text: "Couldn't update the offline copy" });
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? "Updating…" : "Update now"}
+          </button>
+        </>
       )}
     </section>
   );

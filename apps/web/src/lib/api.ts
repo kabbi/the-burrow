@@ -44,11 +44,27 @@ export const apiConfig = {
   base: "/api",
   headers: {} as Record<string, string>,
   onSignedOut: (): void => void window.dispatchEvent(new Event(SIGNED_OUT)),
+  /** Every answer (the web app reads the offline marks, D-047). */
+  onAnswer: (_res: Response): void => {},
+  /** No answer at all: the network is down and nothing was saved. */
+  onNoNetwork: (): void => {},
 };
+
+/** fetch, with a plain-words error when there's no network at all. */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    const res = await fetch(url, init);
+    apiConfig.onAnswer(res);
+    return res;
+  } catch {
+    apiConfig.onNoNetwork();
+    throw new ApiError(0, "Burrow can't be reached (offline?). Changes need the server.");
+  }
+}
 
 /** Send a file as the raw request body (no multipart). */
 export async function upload<T = AssetsReply>(path: string, file: Blob, query: Record<string, string> = {}) {
-  const res = await fetch(`${apiConfig.base}${path}?${new URLSearchParams(query)}`, {
+  const res = await send(`${apiConfig.base}${path}?${new URLSearchParams(query)}`, {
     method: "POST",
     headers: { ...apiConfig.headers, "content-type": file.type || "application/octet-stream" },
     body: file,
@@ -67,7 +83,7 @@ export class ApiError extends Error {
 }
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${apiConfig.base}${path}`, {
+  const res = await send(`${apiConfig.base}${path}`, {
     method,
     headers: {
       ...apiConfig.headers,

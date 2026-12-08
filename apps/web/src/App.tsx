@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { get, type Overview } from "./lib/api.ts";
 import { Icon, Mark, type IconName } from "./ui/Icon.tsx";
 import { useMe } from "./lib/auth.ts";
+import { keepOfflineCopy, useShowingSaved } from "./lib/offline.ts";
 
 /** The places you go, in order. Workshop holds the admin pages (D-027). */
 const NAV: { to: string; label: string; end?: boolean; count?: (o: Overview) => number | null }[] = [
@@ -48,6 +49,9 @@ export function Layout() {
     refetchInterval: 60_000,
   });
 
+  // Keep the read-only offline copy fresh while signed in (D-047).
+  useEffect(() => keepOfflineCopy(), []);
+
   // Ctrl/Cmd+K anywhere: jump to search.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -87,8 +91,27 @@ export function Layout() {
         </NavLink>
         <AccountLink />
       </header>
+      <OfflineBanner />
       <Outlet />
       <TabBar papers={data?.papers.inbox ?? null} />
+    </div>
+  );
+}
+
+/** Shown while the screen comes from the saved copy (D-047): offline means read-only. */
+function OfflineBanner() {
+  const saved = useShowingSaved();
+  if (saved === null) return null;
+  const when = Number.isNaN(Date.parse(saved))
+    ? null
+    : new Date(saved).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <div className="offline-banner" role="status">
+      <Icon name="cloud-off" size={16} />
+      <span>
+        <b>Offline.</b> {when ? `Showing what Burrow saved on ${when}.` : "Showing what Burrow saved."}{" "}
+        Changes need the server.
+      </span>
     </div>
   );
 }

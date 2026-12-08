@@ -31,9 +31,16 @@ import { TerminalPage } from "./pages/Terminal.tsx";
 import { Scan } from "./pages/Scan.tsx";
 import { Labels } from "./pages/Labels.tsx";
 import { registerServiceWorker } from "./lib/pwa.ts";
+import { apiConfig } from "./lib/api.ts";
+import { noteAnswer, noteNoNetwork } from "./lib/offline.ts";
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: true, retry: 1 } },
+  defaultOptions: {
+    // "always": offline, reads still go out and the service worker answers with the saved copy
+    // (D-047); the default would park them until the browser says it's online.
+    queries: { staleTime: 5_000, refetchOnWindowFocus: true, retry: 1, networkMode: "always" },
+    mutations: { networkMode: "always" },
+  },
 });
 
 const router = createBrowserRouter([
@@ -76,6 +83,8 @@ const router = createBrowserRouter([
 ]);
 
 registerServiceWorker();
+apiConfig.onAnswer = noteAnswer;
+apiConfig.onNoNetwork = noteNoNetwork;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
