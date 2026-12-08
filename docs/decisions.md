@@ -931,3 +931,25 @@ code geometry, and the printer sits next to the person, not next to the server.
   at dev). No `/b/<id>` short link yet, so a link QR is version 3 (29 modules): ~11 mm at 3 dots a
   module on the B1; an ID QR is version 1. In a flag half the QR is capped at 12 mm so the name
   keeps ~14 mm.
+
+## D-046 · The phone app is a PWA, not a wrapper (2026-12-08)
+
+Burrow goes on the phone as an installable web app: manifest, icons and a small service worker.
+No Capacitor/WebView wrapper for now: everything the phone needs already works in the browser over
+https (camera scanner, passkeys, uploads; Niimbot printing over Web Bluetooth on Android Chrome), a
+wrapper would complicate passkeys (associated domains) and add a second build, and a deploy updates
+the phone too. Revisit a wrapper only for what a PWA can't do: printing on an **iPhone** (no Web
+Bluetooth in any iOS browser), widgets / quick-settings tiles, or an iOS share sheet.
+
+- `apps/web/public/manifest.webmanifest`: standalone, Burrow's paper colour, icons (PNG 192/512, a
+  maskable 512, the SVG; `apple-touch-icon` 180), long-press shortcuts (Add, Scan a label, Places,
+  Print labels). Icons are rendered from the mark by `apps/server/src/scripts/pwa-icons.ts` (sharp).
+- `apps/web/public/sw.js` (plain JS, no build step, no workbox): pages network-first with the cached
+  shell as the offline fallback; Vite's hashed `/assets/*` cache-first (newest 150 kept); **never
+  `/api` or `/media`**: data stays online-only (paperless titles and photos don't sit in a cache).
+  Registered by `lib/pwa.ts` in production builds only, so it doesn't fight Vite's dev server.
+- **Share target** (Android): `POST /share` multipart (title, text, url, one image). The worker
+  keeps the photo in the `burrow-share` cache and redirects to `/add?shared=1&name=<link or text>`;
+  Add takes the photo once and a link becomes the usual page preview. If the worker didn't catch the
+  share (not installed yet), the server answers `POST /share` with a redirect to `/add`.
+- `viewport-fit=cover` so the existing `env(safe-area-inset-bottom)` padding works on iOS.

@@ -364,3 +364,14 @@ matches your own shell's command line.
   frames 27×15 / 45×27 / 21×11, nudge + alignment test (D-045). Rendered again: ink starts ≥ 2.5 mm
   from both sides on every template; all Stitch and QR codes still read (each flag half alone too).
   Not yet: the test sticker on the real printer, and what nudge it ends up needing.
+
+## 2026-12-08 · PWA (D-046), local production build
+
+- Throwaway server (temp DB, auth off, mock paperless) on the built app, Chrome via agent-browser on
+  localhost: the worker registers, activates and controls the page; the shell, manifest, icon and
+  fonts land in the caches, nothing from `/api` or `/media`.
+- Share target simulated with a multipart form POST to `/share` (title, text with a link inside,
+  an image): lands on `/add?shared=1&name=https://example.com/item/42` with "1 photo" set, and the
+  share cache is empty afterwards. Without the worker, `POST /share` → 303 `/add`.
+- Not tried yet: installing on a real phone (Android Chrome install prompt, shortcuts, the share
+  sheet entry; iOS Add to Home Screen), offline opening, a deploy replacing the cached bundles.

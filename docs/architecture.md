@@ -142,6 +142,9 @@ on phones (≤ 720 px); Workshop pages share a side nav.
   label shows: fields, cover, the owner's cover through `accessory_of`), `printers.ts` +
   `niimbot.ts` (Web Bluetooth via niimbluelib, loaded on demand), `alignment.ts` (test sticker,
   per-printer sideways nudge). `pages/Labels.tsx` is `/labels`.
+- PWA (D-046): `public/manifest.webmanifest`, `public/icons/`, `public/sw.js` (shell + hashed
+  bundles cached, never `/api` or `/media`; share target `POST /share` → Add), registered by
+  `lib/pwa.ts` in production builds.
 - API page (`/integrations`): tokens, and the reference rendered from `/api/v1/openapi.json`.
 - Pages: Places (tree with counts, drag to move, D-016; or Finder-style columns, D-021), Schema (kinds, fields, link types),
   Tags (tree), Database (D-009). `PathView` shows spots and folds long paths on cards.

@@ -129,7 +129,8 @@ Loosely ordered. ✓ = done in some form.
 - Check digit on IDs for hand-typed labels (Damm algorithm).
 - (Retired with HomeBox, D-010) HomeBox write-back. Only revisit as a push-only mirror if useful.
 - (Done: D-045) Label printing. Follow-ups under "Labels (D-045)".
-- PWA + offline read-only cache for the phone.
+- (Installable PWA done: D-046) Offline read-only cache for the phone (things, places, cover
+  thumbnails; never paperless titles).
 - Websocket/SSE live updates when readers start producing events.
 - Dark mode (tokens are ready for it).
 - (Done: D-032) Sign-in for the web app.
@@ -156,7 +157,7 @@ Loosely ordered. ✓ = done in some form.
 
 - Paid scraping API (ScrapingBee, ZenRows, …) for anti-bot shops from the phone, where the
   bookmarklet doesn't fit. Costs per request: quote it like AI calls.
-- Phone: a share target (PWA `share_target`) only gets the URL; would need the paid route above.
+- Phone: the share target (D-046) only gets the URL; anti-bot shops would need the paid route above.
 
 ## From the design rework (D-027), not built yet
 
@@ -215,3 +216,12 @@ Loosely ordered. ✓ = done in some form.
 - Reconnect to a known printer without the picker (`navigator.bluetooth.getDevices()`, behind a
   Chrome flag today).
 - Remember "label printed" on the thing (an event), and a "needs a label" list in Tidy up.
+
+## Phone app (D-046), next
+
+- An "Install Burrow" hint (Android `beforeinstallprompt`; iOS: "Share › Add to Home Screen").
+- "A new version is ready, reload" when the worker updates mid-session.
+- Share several photos at once (manifest `files` takes many; Add holds one today).
+- A Search shortcut that opens Home with the search field focused.
+- Capacitor wrapper only if printing from an iPhone matters (no Web Bluetooth on iOS), or for
+  widgets / NFC.
