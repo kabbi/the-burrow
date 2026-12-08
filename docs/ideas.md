@@ -129,8 +129,7 @@ Loosely ordered. ✓ = done in some form.
 - Check digit on IDs for hand-typed labels (Damm algorithm).
 - (Retired with HomeBox, D-010) HomeBox write-back. Only revisit as a push-only mirror if useful.
 - (Done: D-045) Label printing. Follow-ups under "Labels (D-045)".
-- (Installable PWA done: D-046) Offline read-only cache for the phone (things, places, cover
-  thumbnails; never paperless titles).
+- (Done: D-046 installable, D-047 offline read-only.)
 - Websocket/SSE live updates when readers start producing events.
 - Dark mode (tokens are ready for it).
 - (Done: D-032) Sign-in for the web app.
@@ -225,3 +224,12 @@ Loosely ordered. ✓ = done in some form.
 - A Search shortcut that opens Home with the search field focused.
 - Capacitor wrapper only if printing from an iPhone matters (no Web Bluetooth on iOS), or for
   widgets / NFC.
+
+## Offline (D-047), next
+
+- Offline writes: an outbox of Store commands replayed on reconnect, or the Store in the browser
+  (SQLite WASM + OPFS) syncing through the event log. Moves and "it's not here" first.
+- Smaller pack: a delta by event seq (only changed things' pages) instead of the whole pack per
+  change; fewer history events per packed thing page.
+- Ask for persistent storage (`navigator.storage.persist()`) so the copy isn't evicted.
+- Lazy chunks (3D viewer, scanner's OpenCV) aren't kept until used once.

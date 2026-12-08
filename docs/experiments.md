@@ -375,3 +375,18 @@ matches your own shell's command line.
   share cache is empty afterwards. Without the worker, `POST /share` → 303 `/add`.
 - Not tried yet: installing on a real phone (Android Chrome install prompt, shortcuts, the share
   sheet entry; iOS Add to Home Screen), offline opening, a deploy replacing the cached bundles.
+
+## 2026-12-08 · Offline read-only (D-047), local production build
+
+- Throwaway server (temp DB, auth off, mock paperless), 6 seeded things, Chrome via agent-browser
+  at 390 × 844. After the second load (worker in charge) the pack is stored (20 paths). Server
+  killed: a thing page, Places (tree with counts) and search ("red" → Red box and the calipers
+  inside it, via the path) all show, with the banner and the pack's time; a cover thumbnail shows.
+- First try had no banner: an answer the worker couldn't serve (a 503 "not saved") came without
+  the offline mark and cleared it. Now every offline answer is marked, and unknown times fall back
+  to the pack's.
+- Not saved and fine to fail offline: `/api/ai/providers`, `/api/assets/config` (live status).
+- Pack on a copy of the dev DB: 200 things, 104 pictures, 2.9 MB JSON (thing pages 2.6 MB of it,
+  mostly their 50 history events and children), 0.41 MB gzipped, ~0.85 s to build.
+- Not tried yet: a real phone, airplane mode (vs a dead server), sign-out wiping with auth on, a
+  larger prod-sized DB.

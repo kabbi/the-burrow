@@ -953,3 +953,41 @@ Bluetooth in any iOS browser), widgets / quick-settings tiles, or an iOS share s
   Add takes the photo once and a link becomes the usual page preview. If the worker didn't catch the
   share (not installed yet), the server answers `POST /share` with a redirect to `/add`.
 - `viewport-fit=cover` so the existing `env(safe-area-inset-bottom)` padding works on iOS.
+
+## D-047 · Offline, read-only: a server-built pack in the service worker's cache (2026-12-08)
+
+When Burrow can't be reached, the installed app (D-046) still shows things, places, thing pages,
+tags, history and search from a saved copy, read-only, with a banner saying so and since when.
+This replaces D-046's "never cache /api".
+
+- **The pack**: `GET /api/offline/pack` (`routes/offline.ts`) answers with every response the
+  read-only screens ask for, keyed by the exact path (`/things/B-0042`,
+  `/things?parent=…&order=name&limit=500`, `/places/tree`, `/overview`, …), built by the same
+  functions the routes use (`thingDetail`, `schemaView`, `eventsView`, `overview`), plus all live
+  things for offline search and the cover thumbnails' URLs. `?have=<version>` (the last event seq)
+  answers `unchanged`. Gzipped by hand (the server has no compression): the dev DB's 200 things are
+  2.9 MB of JSON, 0.4 MB on the wire, built in ~0.85 s. A test checks packed bodies equal the
+  endpoints' answers.
+- **The page** (`lib/offline.ts`) fetches it when the app opens, when the network comes back and
+  every 10 minutes in view, writes each body into the `burrow-api` cache under `/api<path>`,
+  drops thing entries that are gone, and keeps the cover thumbnails in `burrow-media` (4 at a time;
+  full-size photos stay online-only). Account › Offline shows what's kept, with "Update now".
+- **The worker** (`sw.js`): API reads go network-first (4 s, then the saved copy) and every good
+  answer is kept too, so screens outside the pack work offline once seen. Saved answers carry
+  `x-burrow-offline: <saved at>`; the API client reports it (`apiConfig.onAnswer`) and the layout
+  shows the banner. Search offline runs in the worker over the packed things (every word must
+  match name, ID, kind, path, tags or field values; name hits first). React Query uses
+  `networkMode: "always"` so reads reach the worker when the browser thinks it's offline.
+- **Never kept**: `/papers/*` (D-006), the AI log and providers, tokens, the DB browser, sign-in
+  routes. Linked document names that Burrow itself stores (relations on thing pages) are part of
+  thing pages and so are kept, like any other thing.
+- **Signing out wipes it**: the logout call, and any `/auth/state` answer saying nobody's signed in
+  (expired, signed out elsewhere), delete both caches. Offline, the last `/auth/state` lets the app
+  open.
+- **Writes** offline fail with "Burrow can't be reached (offline?)"; there's no outbox.
+- **Why not a local-first library** (Replicache/Zero, ElectricSQL, PowerSync, Automerge/Yjs, or
+  @burrow/core on SQLite WASM fed by the event log): all of them mean answering the app's reads
+  on the client, i.e. a second implementation of the server's views (thing pages, place trees,
+  search, stock families) or running the Store in the browser. For read-only, the pack reuses the
+  server's own code and the app doesn't change. Revisit when offline _writes_ matter: the event
+  log (D-002) is the natural sync protocol, with Store in the browser on SQLite WASM + OPFS.

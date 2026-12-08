@@ -143,8 +143,11 @@ on phones (≤ 720 px); Workshop pages share a side nav.
   `niimbot.ts` (Web Bluetooth via niimbluelib, loaded on demand), `alignment.ts` (test sticker,
   per-printer sideways nudge). `pages/Labels.tsx` is `/labels`.
 - PWA (D-046): `public/manifest.webmanifest`, `public/icons/`, `public/sw.js` (shell + hashed
-  bundles cached, never `/api` or `/media`; share target `POST /share` → Add), registered by
-  `lib/pwa.ts` in production builds.
+  bundles cached; share target `POST /share` → Add), registered by `lib/pwa.ts` in production
+  builds. Offline, read-only (D-047): `lib/offline.ts` stores `GET /api/offline/pack`
+  (`server/routes/offline.ts`) in the worker's `burrow-api` cache by path, plus cover thumbnails;
+  the worker serves saved answers (marked `x-burrow-offline`) and offline search; the layout shows
+  the banner.
 - API page (`/integrations`): tokens, and the reference rendered from `/api/v1/openapi.json`.
 - Pages: Places (tree with counts, drag to move, D-016; or Finder-style columns, D-021), Schema (kinds, fields, link types),
   Tags (tree), Database (D-009). `PathView` shows spots and folds long paths on cards.
