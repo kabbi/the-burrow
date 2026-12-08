@@ -55,12 +55,35 @@ export type TextOptions = {
   lineHeight?: number;
 };
 
+/** A rounded rectangle, mm. */
+export type RoundBox = Box & { r: number };
+
+export type PictureOptions = {
+  /** contain: all of it, centred (default). cover: fills the box, the overflow cropped. */
+  fit?: "contain" | "cover";
+  /** Turn the picture a quarter when its orientation differs from the box's (bigger on paper). */
+  turn?: boolean;
+  /** Corner radius of the box, mm (cover only: a contained picture has its own edges). */
+  radius?: number;
+  /** Rounded boxes (same frame) left blank, for something drawn on top, e.g. an ID tag. */
+  holes?: RoundBox[];
+};
+
 type Picture = {
   img: CanvasImageSource & { width: number; height: number };
   box: Box;
   style: PictureStyle;
   m: DOMMatrix;
+  opts: PictureOptions;
 };
+
+/** Is (px, py) inside the rounded rectangle? */
+function inRound(px: number, py: number, { x, y, w, h, r }: RoundBox): boolean {
+  if (px < x || py < y || px > x + w || py > y + h) return false;
+  const dx = Math.max(x + r - px, 0, px - (x + w - r));
+  const dy = Math.max(y + r - py, 0, py - (y + h - r));
+  return dx * dx + dy * dy <= r * r;
+}
 
 /** Ink at printer resolution: `pw × ph` dots whose top-left is at (x, y) mm in the frame `m`. */
 type Dots = { dots: Uint8Array; pw: number; ph: number; x: number; y: number; m: DOMMatrix };
@@ -125,6 +148,16 @@ export class LabelCanvas {
     c.stroke();
   }
 
+  /** Width of one line of `text` at `size` mm, in mm. */
+  measure(text: string, size: number, font: keyof typeof FONTS = "display", weight = 600): number {
+    const s = this.k * SS;
+    this.ctx.save();
+    this.ctx.font = `${weight} ${size * s}px ${FONTS[font]}`;
+    const w = this.ctx.measureText(text).width / s;
+    this.ctx.restore();
+    return w;
+  }
+
   /**
    * Fit `text` into `box`: the largest size from `max` down to `min` (0.1 mm steps) whose wrapped
    * lines fit; at `min`, the last line ends in "…". Returns the size used and the height of the
@@ -182,9 +215,9 @@ export class LabelCanvas {
     return new DOMMatrix([t.a / SS, t.b / SS, t.c / SS, t.d / SS, t.e / SS, t.f / SS]);
   }
 
-  /** A picture contained in `box` (keeps its aspect, centred), dithered in `style`. */
-  picture(img: Picture["img"], box: Box, style: PictureStyle) {
-    this.pictures.push({ img, box, style, m: this.frame() });
+  /** A picture in `box` (keeps its aspect, centred), dithered in `style`. */
+  picture(img: Picture["img"], box: Box, style: PictureStyle, opts: PictureOptions = {}) {
+    this.pictures.push({ img, box, style, m: this.frame(), opts });
   }
 
   /**
@@ -231,11 +264,15 @@ export class LabelCanvas {
     return { width, height, dpi: this.dpi, ink };
   }
 
-  private dither({ img, box, style, m }: Picture): Dots {
+  private dither({ img, box, style, m, opts }: Picture): Dots {
     const k = this.k;
-    const scale = Math.min(box.w / img.width, box.h / img.height);
-    const fw = img.width * scale;
-    const fh = img.height * scale;
+    const turn = !!opts.turn && img.width !== img.height && img.width > img.height !== box.w > box.h;
+    // The picture's size as it will stand on the label.
+    const [iw, ih] = turn ? [img.height, img.width] : [img.width, img.height];
+    const cover = opts.fit === "cover";
+    const scale = (cover ? Math.max : Math.min)(box.w / iw, box.h / ih);
+    const fw = cover ? box.w : iw * scale;
+    const fh = cover ? box.h : ih * scale;
     const fx = box.x + (box.w - fw) / 2;
     const fy = box.y + (box.h - fh) / 2;
     const pw = Math.max(1, Math.round(fw * k));
@@ -244,8 +281,24 @@ export class LabelCanvas {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, pw, ph);
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, 0, 0, pw, ph);
+    // Draw centred at the full scale (the canvas crops a covering picture), turned if asked.
+    const dw = iw * scale * k;
+    const dh = ih * scale * k;
+    ctx.translate(pw / 2, ph / 2);
+    if (turn) ctx.rotate(Math.PI / 2);
+    const [sw, sh] = turn ? [dh, dw] : [dw, dh];
+    ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh);
     const dots = toInk(grayOfRgba(ctx.getImageData(0, 0, pw, ph).data, pw, ph), style);
+    const outline = cover && opts.radius ? { x: fx, y: fy, w: fw, h: fh, r: opts.radius } : null;
+    const holes = opts.holes ?? [];
+    if (outline || holes.length)
+      for (let j = 0; j < ph; j++)
+        for (let i = 0; i < pw; i++) {
+          const x = fx + (i + 0.5) / k;
+          const y = fy + (j + 0.5) / k;
+          if ((outline && !inRound(x, y, outline)) || holes.some((b) => inRound(x, y, b)))
+            dots[j * pw + i] = 0;
+        }
     return { dots, pw, ph, x: fx, y: fy, m };
   }
 

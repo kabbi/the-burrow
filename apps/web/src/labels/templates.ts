@@ -122,6 +122,27 @@ function cableFlag(l: LabelCanvas, t: LabelThing, half: (l: LabelCanvas, t: Labe
 const HALF_FRAME = { x: (30 - FLAG_HALF.w) / 2, y: 0.5 };
 const HALF_BOX: Box = { x: 3.6, y: 2.6, w: 22.8, h: 8.6 };
 const HALF_ID: Box = { x: 3.6, y: 11.4, w: 22.8, h: 1.9 };
+/** All of a half's inside the clearance allows: where a picture goes. */
+const HALF_INSIDE: Box = { x: 3.6, y: 2.6, w: 22.8, h: 10.8 };
+
+/**
+ * A picture filling `box` with the ID on a blank rounded tag in its bottom-right corner, the
+ * picture kept off the tag and a little round it.
+ */
+function pictureWithId(l: LabelCanvas, pic: HTMLImageElement, box: Box, id: string, style: PictureStyle) {
+  const size = 1.7;
+  const pad = 0.6;
+  const w = l.measure(id, size, "mono", 500) + 2 * pad;
+  const h = size * 1.15 + 2 * 0.25;
+  const tag = { x: box.x + box.w - w, y: box.y + box.h - h, w, h };
+  l.picture(pic, box, style, {
+    fit: "cover",
+    turn: true,
+    radius: 1,
+    holes: [{ x: tag.x - 0.5, y: tag.y - 0.5, w: w + 1, h: h + 1, r: h / 2 + 0.5 }],
+  });
+  idTag(l, id, { x: tag.x, y: tag.y + 0.25, w, h: h - 0.5 }, "center", size);
+}
 
 function halfFrame(l: LabelCanvas, t: LabelThing) {
   l.at(HALF_FRAME.x, HALF_FRAME.y, 0, () => l.stitch(FLAG_HALF, t.seq));
@@ -183,10 +204,13 @@ const cablePicture: Template = {
     cableFlag(l, t, (l, t) => {
       let box = HALF_BOX;
       let id = HALF_ID;
-      if (isQr(o)) ({ box, id } = qrHalf(l, t, o));
-      else halfFrame(l, t);
-      if (pic) l.picture(pic, box, o.style as PictureStyle);
-      else l.text(t.owner?.name ?? t.name, box, { max: 4.4, min: 1.6, maxLines: 4 });
+      let inside = HALF_INSIDE;
+      if (isQr(o)) {
+        ({ box, id } = qrHalf(l, t, o));
+        inside = { ...box, h: id.y + id.h - box.y };
+      } else halfFrame(l, t);
+      if (pic) return pictureWithId(l, pic, inside, t.id, o.style as PictureStyle);
+      l.text(t.owner?.name ?? t.name, box, { max: 4.4, min: 1.6, maxLines: 4 });
       idTag(l, t.id, id);
     });
   },

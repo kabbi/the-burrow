@@ -918,7 +918,10 @@ code geometry, and the printer sits next to the person, not next to the server.
   - _Cable · name_ / _Cable · picture_: the middle 14 mm wraps the cable (up to ~4.5 mm thick); the
     two 18 × 30 ends stick back to back. Each end is a 30 × 18 label turned so its top faces the
     cable, so a flag hanging from a cable reads upright on both sides. The picture is the cover of
-    what the cable is an `accessory of` (else `part of`), else its own.
+    what the cable is an `accessory of` (else `part of`), else its own. It fills everything inside
+    the frame's clearance (cropped, rounded corners, turned a quarter when its orientation differs
+    from the box's), with the ID on a blank rounded tag cut out of its corner: fitted whole, a
+    photo shrank to a strip and nobody could read it.
   - _Name & fields_: name, up to four picked short fields (default model, serial, bought on), an
     optional picture.
   - _Tiny IDs_: four 25 × 15 cells to cut apart (cut marks on the edges), each ID once, ×2 or ×4.
