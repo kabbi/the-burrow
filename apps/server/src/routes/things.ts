@@ -51,32 +51,7 @@ export function thingRoutes({ store, ai, vision }: Deps): Router {
     });
   });
 
-  r.get("/things/:id", (req, res) => {
-    const t = store.mustGet(req.params.id);
-    const paperlessOf = (id: string) =>
-      store.refsOf(id).find((x) => x.service === "paperless")?.remoteId ?? null;
-    res.json({
-      thing: t,
-      fields: store.fieldsOf(t.kind),
-      children: store.list({ parentId: t.id, order: "name", limit: 500 }),
-      relations: store.relations(t.id).map((rel) => ({
-        ...rel,
-        paperlessId: rel.type === "has_document" ? paperlessOf(rel.other.id) : null,
-      })),
-      tagged: store.kindIs(t.kind, "tag") ? store.taggedWith(t.id, 500) : [],
-      assets: store.assets(t.id).map(withRef),
-      coverId: store.coverId(t.id),
-      /** Spots already used in this thing's place, for suggestions. */
-      spots: t.parentId ? store.positionsIn(t.parentId) : [],
-      paperlessId: paperlessOf(t.id),
-      /** The other live things of the same stock (D-036), and where a combined one went. */
-      stock: t.archivedAt ? [] : store.stockFamily(t.id),
-      mergedInto: t.archivedAt ? (store.edges({ type: "merged_into", fromId: t.id })[0]?.toId ?? null) : null,
-      events: store
-        .events({ thingId: t.id, limit: 50 })
-        .map((e) => ({ ...e, undoable: UNDOABLE.has(e.body.type) })),
-    });
-  });
+  r.get("/things/:id", (req, res) => res.json(thingDetail(store, req.params.id)));
 
   /** Replace a thing's tags with these: tag IDs, names or paths (unknown names become new tags). */
   r.put("/things/:id/tags", (req, res) => {
@@ -246,11 +221,7 @@ export function thingRoutes({ store, ai, vision }: Deps): Router {
 
   r.get("/events", (req, res) => {
     const types = req.query.types ? String(req.query.types).split(",") : undefined;
-    res.json({
-      events: store
-        .events({ ...(types ? { types } : {}), limit: Number(req.query.limit ?? 30) })
-        .map((e) => ({ ...e, undoable: UNDOABLE.has(e.body.type), thing: thingName(store, e.body) })),
-    });
+    res.json(eventsView(store, Number(req.query.limit ?? 30), types));
   });
 
   r.post("/events/:seq/undo", (req, res) => {
@@ -301,6 +272,15 @@ export function thingRoutes({ store, ai, vision }: Deps): Router {
   return r;
 }
 
+/** The history list (GET /events). */
+export function eventsView(store: Store, limit: number, types?: string[]) {
+  return {
+    events: store
+      .events({ ...(types ? { types } : {}), limit })
+      .map((e) => ({ ...e, undoable: UNDOABLE.has(e.body.type), thing: thingName(store, e.body) })),
+  };
+}
+
 function thingName(store: Store, body: { type: string } & Record<string, unknown>) {
   const id = (body.id ?? body.thingId ?? body.fromId) as string | undefined;
   const t = id ? store.getRaw(id) : null;
@@ -345,4 +325,32 @@ export function applySuggestion(
     store.move(id, s.placeId, undefined, "ai");
   }
   return store.mustGet(id);
+}
+
+/** A thing page's data (GET /things/:id), also packed for offline use (D-047). */
+export function thingDetail(store: Store, id: string) {
+  const t = store.mustGet(id);
+  const paperlessOf = (thingId: string) =>
+    store.refsOf(thingId).find((x) => x.service === "paperless")?.remoteId ?? null;
+  return {
+    thing: t,
+    fields: store.fieldsOf(t.kind),
+    children: store.list({ parentId: t.id, order: "name", limit: 500 }),
+    relations: store.relations(t.id).map((rel) => ({
+      ...rel,
+      paperlessId: rel.type === "has_document" ? paperlessOf(rel.other.id) : null,
+    })),
+    tagged: store.kindIs(t.kind, "tag") ? store.taggedWith(t.id, 500) : [],
+    assets: store.assets(t.id).map(withRef),
+    coverId: store.coverId(t.id),
+    /** Spots already used in this thing's place, for suggestions. */
+    spots: t.parentId ? store.positionsIn(t.parentId) : [],
+    paperlessId: paperlessOf(t.id),
+    /** The other live things of the same stock (D-036), and where a combined one went. */
+    stock: t.archivedAt ? [] : store.stockFamily(t.id),
+    mergedInto: t.archivedAt ? (store.edges({ type: "merged_into", fromId: t.id })[0]?.toId ?? null) : null,
+    events: store
+      .events({ thingId: t.id, limit: 50 })
+      .map((e) => ({ ...e, undoable: UNDOABLE.has(e.body.type) })),
+  };
 }

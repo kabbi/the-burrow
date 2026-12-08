@@ -626,3 +626,29 @@ describe("local models skip confirmation (D-017)", () => {
     expect(pq.autoApprove).toBe(false);
   });
 });
+
+describe("offline pack (D-047)", () => {
+  it("holds the same bodies the endpoints answer, keyed by their paths", async () => {
+    const room = await call<{ thing: { id: string } }>("POST", "/things", {
+      name: "Pack room",
+      kind: "room",
+    });
+    await call("POST", "/things", { name: "pack screwdriver", parentId: room.body.thing.id });
+    type Pack = { version: string; unchanged?: boolean; responses: Record<string, unknown>; media: string[] };
+    const pack = (await call<Pack>("GET", "/offline/pack")).body;
+    expect(pack.error).toBeUndefined();
+    const paths = [
+      `/things/${room.body.thing.id}`,
+      `/things?parent=${room.body.thing.id}&order=name&limit=500`,
+      "/places/tree",
+      "/places",
+      "/schema",
+      "/tags",
+      "/events?limit=60",
+    ];
+    for (const p of paths) expect({ [p]: pack.responses[p] }).toEqual({ [p]: (await call("GET", p)).body });
+    expect(Object.keys(pack.responses).some((k) => k.startsWith("/papers"))).toBe(false);
+    const again = await call<Pack>("GET", `/offline/pack?have=${pack.version}`);
+    expect(again.body).toEqual({ version: pack.version, unchanged: true });
+  });
+});

@@ -26,6 +26,7 @@ import { bindOps, openApi } from "./api/define.ts";
 import { v1Ops } from "./api/v1.ts";
 import { docsRoutes } from "./api/docs.ts";
 import { tokenRoutes } from "./routes/tokens.ts";
+import { offlineRoutes } from "./routes/offline.ts";
 import { Accounts } from "./auth/accounts.ts";
 import { currentActor } from "./auth/context.ts";
 import { authRoutes, COOKIE, readCookie, requireAccount } from "./routes/auth.ts";
@@ -108,39 +109,7 @@ export function createApp(deps: Deps) {
   api.use(requireAccount(deps));
   api.get("/health", (_req, res) => res.json({ ok: true, version: process.env.BURROW_VERSION ?? "dev" }));
 
-  api.get("/overview", async (_req, res) => {
-    const { store, paperless } = deps;
-    const inboxCount = await countInbox(deps).catch(() => null);
-    res.json({
-      stats: store.stats(),
-      needsDetails: store.needsDetails(500).length,
-      aiChecks: (() => {
-        const xs = store.aiUnchecked(500);
-        return {
-          things: xs.length,
-          fields: xs.reduce((n, x) => n + x.fields.length, 0),
-          names: xs.slice(0, 3).map((x) => x.thing.name),
-        };
-      })(),
-      places: (({ unplaced, roaming }) => ({ unplaced, roaming }))(store.placeTree()),
-      duplicates: (() => {
-        const xs = findDuplicates(store, deps.vision);
-        return { pairs: xs.length, names: xs.slice(0, 3).map((x) => x.a.name) };
-      })(),
-      missing: store.list({ limit: 500 }).filter((t) => t.status === "missing"),
-      recentlyAdded: store.list({ physical: true, limit: 8 }),
-      // What people did (and AI on their behalf), not imports or apps.
-      moves: (() => {
-        const people = new Set(["you", "ai", ...deps.accounts.list().map((a) => a.username)]);
-        return store
-          .events({ types: ["thing.moved", "thing.status", "thing.created"], limit: 30 })
-          .filter((e) => people.has(e.actor))
-          .slice(0, 8);
-      })(),
-      papers: { mode: paperless.mode, inbox: inboxCount },
-      ai: deps.ai.spend(),
-    });
-  });
+  api.get("/overview", async (_req, res) => res.json(await overview(deps)));
 
   api.use(authRoutes(deps));
   api.use(thingRoutes(deps));
@@ -149,6 +118,7 @@ export function createApp(deps: Deps) {
   api.use(paperRoutes(deps));
   api.use(aiRoutes(deps));
   api.use(tokenRoutes(deps));
+  api.use(offlineRoutes(deps, overview));
   if (deps.config.dbAdmin) api.use(dbRoutes(deps));
   api.use((_req, res) => res.status(404).json({ error: "Not found" }));
   app.use("/api", api);
@@ -206,6 +176,41 @@ export function createApp(deps: Deps) {
   };
   app.use(onError);
   return app;
+}
+
+/** Home's numbers and lists (GET /overview), also packed for offline use (D-047). */
+export async function overview(deps: Deps) {
+  const { store, paperless } = deps;
+  const inboxCount = await countInbox(deps).catch(() => null);
+  return {
+    stats: store.stats(),
+    needsDetails: store.needsDetails(500).length,
+    aiChecks: (() => {
+      const xs = store.aiUnchecked(500);
+      return {
+        things: xs.length,
+        fields: xs.reduce((n, x) => n + x.fields.length, 0),
+        names: xs.slice(0, 3).map((x) => x.thing.name),
+      };
+    })(),
+    places: (({ unplaced, roaming }) => ({ unplaced, roaming }))(store.placeTree()),
+    duplicates: (() => {
+      const xs = findDuplicates(store, deps.vision);
+      return { pairs: xs.length, names: xs.slice(0, 3).map((x) => x.a.name) };
+    })(),
+    missing: store.list({ limit: 500 }).filter((t) => t.status === "missing"),
+    recentlyAdded: store.list({ physical: true, limit: 8 }),
+    // What people did (and AI on their behalf), not imports or apps.
+    moves: (() => {
+      const people = new Set(["you", "ai", ...deps.accounts.list().map((a) => a.username)]);
+      return store
+        .events({ types: ["thing.moved", "thing.status", "thing.created"], limit: 30 })
+        .filter((e) => people.has(e.actor))
+        .slice(0, 8);
+    })(),
+    papers: { mode: paperless.mode, inbox: inboxCount },
+    ai: deps.ai.spend(),
+  };
 }
 
 async function countInbox(deps: Deps): Promise<number> {

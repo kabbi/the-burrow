@@ -37,29 +37,7 @@ export const RelationBody = z.object({
 export function schemaRoutes({ store }: Deps): Router {
   const r = Router();
 
-  r.get("/schema", (_req, res) => {
-    const count = (kind: string) =>
-      Number(
-        (
-          store.db
-            .prepare("select count(*) n from things where kind = ? and archived_at is null")
-            .get(kind) as { n: number }
-        ).n,
-      );
-    const edgeCount = (type: string) =>
-      Number((store.db.prepare("select count(*) n from edges where type = ?").get(type) as { n: number }).n);
-    res.json({
-      kinds: store.kinds().map((k) => ({
-        ...k,
-        effectiveFields: store.fieldsOf(k.id),
-        things: count(k.id),
-        // flags derived through inheritance, for the UI
-        isTag: store.kindIs(k.id, "tag"),
-        isDocument: store.kindIs(k.id, "document"),
-      })),
-      relations: store.relationTypes().map((rt) => ({ ...rt, links: edgeCount(rt.id) })),
-    });
-  });
+  r.get("/schema", (_req, res) => res.json(schemaView(store)));
 
   r.post("/kinds", (req, res) => {
     const b = KindBody.parse(req.body);
@@ -101,4 +79,29 @@ export function listTags(store: Store) {
     aliases: (JSON.parse(t.data) as { aliases?: string[] }).aliases ?? [],
     uses: Number(t.uses),
   }));
+}
+
+/** Kinds and link types with counts (GET /schema), also packed for offline use (D-047). */
+export function schemaView(store: Store) {
+  const count = (kind: string) =>
+    Number(
+      (
+        store.db
+          .prepare("select count(*) n from things where kind = ? and archived_at is null")
+          .get(kind) as { n: number }
+      ).n,
+    );
+  const edgeCount = (type: string) =>
+    Number((store.db.prepare("select count(*) n from edges where type = ?").get(type) as { n: number }).n);
+  return {
+    kinds: store.kinds().map((k) => ({
+      ...k,
+      effectiveFields: store.fieldsOf(k.id),
+      things: count(k.id),
+      // flags derived through inheritance, for the UI
+      isTag: store.kindIs(k.id, "tag"),
+      isDocument: store.kindIs(k.id, "document"),
+    })),
+    relations: store.relationTypes().map((rt) => ({ ...rt, links: edgeCount(rt.id) })),
+  };
 }
