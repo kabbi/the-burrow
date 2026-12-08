@@ -187,6 +187,9 @@ export function createApp(deps: Deps) {
   const web = new URL("../../web/dist/", import.meta.url).pathname;
   if (existsSync(web)) {
     app.use(express.static(web));
+    // A share from another app that the service worker didn't catch (not installed yet, D-046):
+    // open Add anyway; the shared data is lost.
+    app.post("/share", (_req, res) => res.redirect(303, "/add"));
     app.get("/{*path}", (_req, res) => res.sendFile(`${web}index.html`));
   }
 

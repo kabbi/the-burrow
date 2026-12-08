@@ -23,6 +23,7 @@ import { aiInput as pageAiInput, isUrl, pageData } from "../lib/page.ts";
 import { StatusPill, Thumb, Where } from "../components/ThingCard.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { BlockedHint } from "../components/SendToBurrow.tsx";
+import { takeSharedPhoto } from "../lib/pwa.ts";
 
 const QUICK_KINDS = ["thing", "electronics", "tool", "appliance", "container", "furniture", "room"];
 const MAX_CHIPS = 9;
@@ -97,6 +98,15 @@ export function Add() {
   });
 
   const name = nameEdit ?? page?.title ?? "";
+
+  // Shared from another app (share target, D-046): the photo waits in the service worker's cache.
+  const shared = params.get("shared") === "1";
+  useEffect(() => {
+    if (!shared) return;
+    takeSharedPhoto()
+      .then((f) => f && setPhoto(f))
+      .catch(() => {});
+  }, [shared]);
 
   useEffect(() => {
     try {

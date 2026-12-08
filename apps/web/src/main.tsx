@@ -30,6 +30,7 @@ import { AuthGate } from "./components/SignIn.tsx";
 import { TerminalPage } from "./pages/Terminal.tsx";
 import { Scan } from "./pages/Scan.tsx";
 import { Labels } from "./pages/Labels.tsx";
+import { registerServiceWorker } from "./lib/pwa.ts";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: true, retry: 1 } },
@@ -73,6 +74,8 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+registerServiceWorker();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
