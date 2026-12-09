@@ -6,6 +6,8 @@ import { attachTui, tuiAvailable } from "./tui.ts";
 
 const deps = createDeps(config);
 const app = createApp(deps);
+// Cut out new cover photos as they arrive (D-048).
+deps.cutouts.watch();
 const server = app.listen(config.port, () => {
   console.log(`burrow api on http://localhost:${config.port}`);
   console.log(`  db: ${config.db}`);

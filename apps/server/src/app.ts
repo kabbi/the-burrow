@@ -18,6 +18,7 @@ import { schemaRoutes } from "./routes/schema.ts";
 import { assetRoutes } from "./routes/assets.ts";
 import { Media } from "./media.ts";
 import { Sf3d } from "./adapters/sf3d.ts";
+import { Cutouts } from "./cutout.ts";
 import { telegramMigrations } from "./telegram/bot.ts";
 import { findDuplicates } from "./duplicates.ts";
 import { ImageIndex, visionMigrations, type VisualMatcher } from "./vision.ts";
@@ -42,6 +43,7 @@ export interface Deps {
   anthropic: AnthropicProvider;
   media: Media;
   sf3d: Sf3d;
+  cutouts: Cutouts;
   vision: VisualMatcher;
   tokens: Tokens;
   accounts: Accounts;
@@ -82,6 +84,7 @@ export function createDeps(config: Config, overrides: Partial<Deps> = {}): Deps 
     anthropic,
     media,
     sf3d: new Sf3d(config.sf3dUrl),
+    cutouts: new Cutouts(store, media, config.modelsDir),
     vision: new ImageIndex(store, config.mediaDir, config.modelsDir),
     tokens: new Tokens(store.db),
     accounts: overrides.accounts ?? new Accounts(store),

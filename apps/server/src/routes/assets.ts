@@ -16,7 +16,7 @@ const MAX_FETCH = 50 * 1024 * 1024;
 
 export const withRef = (a: Asset) => ({ ...a, ...assetRef(a) });
 
-export function assetRoutes({ store, media, sf3d }: Deps): Router {
+export function assetRoutes({ store, media, sf3d, cutouts }: Deps): Router {
   const r = Router();
   const raw = express.raw({ type: () => true, limit: MAX_UPLOAD });
   const lastEvent = (thingId: string) => store.events({ thingId, limit: 1 })[0];
@@ -126,6 +126,20 @@ export function assetRoutes({ store, media, sf3d }: Deps): Router {
       source: "ai",
       data: { generator: "stable-fast-3d", fromAssetId: src.id, seconds, removeBg: b.removeBg },
     });
+    res.status(201).json(reply(id, { asset: withRef(a) }));
+  });
+
+  /** Cut a photo out of its background (D-048; local, ~1.5 s). New covers get one by themselves. */
+  r.post("/things/:id/assets/cutout", async (req, res) => {
+    const id = store.mustGet(req.params.id).id;
+    const b = z.object({ fromAssetId: z.string() }).parse(req.body);
+    const src = store.mustGetAsset(b.fromAssetId);
+    if (src.thingId !== id) throw new BurrowError(`${src.id} belongs to ${src.thingId}`);
+    if (!src.mime.startsWith("image/") || src.mime === "image/svg+xml" || src.role === "cutout")
+      throw new BurrowError("Pick a photo to cut out");
+    // By hand: make a fresh one even if there is one already (the old one stays, remove it if you like).
+    const a = await cutouts.enqueue(src.id, store.currentActor(), { again: true });
+    if (!a) throw new BurrowError("Nothing stood out from the background in that picture");
     res.status(201).json(reply(id, { asset: withRef(a) }));
   });
 
