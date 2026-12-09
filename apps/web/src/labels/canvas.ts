@@ -215,6 +215,19 @@ export class LabelCanvas {
     return new DOMMatrix([t.a / SS, t.b / SS, t.c / SS, t.d / SS, t.e / SS, t.f / SS]);
   }
 
+  /**
+   * Vector art (an SVG icon) as big as fits in `box`, centred, drawn with the lines and text:
+   * crisp at any size, no dithering.
+   */
+  vector(img: CanvasImageSource & { width: number; height: number }, box: Box) {
+    const iw = img.width || 24;
+    const ih = img.height || 24;
+    const s = Math.min(box.w / iw, box.h / ih);
+    const w = iw * s;
+    const h = ih * s;
+    this.ctx.drawImage(img, box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h);
+  }
+
   /** A picture in `box` (keeps its aspect, centred), dithered in `style`. */
   picture(img: Picture["img"], box: Box, style: PictureStyle, opts: PictureOptions = {}) {
     this.pictures.push({ img, box, style, m: this.frame(), opts });

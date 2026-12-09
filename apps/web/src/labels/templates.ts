@@ -57,6 +57,9 @@ const STYLE_CHOICES: Choice[] = PICTURE_STYLES.map((s) => ({
   label: { dither: "Dithered photo", bold: "Bold shape", outline: "Outline" }[s],
 }));
 
+/** Cable picture: the photo in one of the styles, or the thing's icon drawn as it is. */
+const CABLE_PICTURE_CHOICES: Choice[] = [...STYLE_CHOICES, { value: "icon", label: "Icon" }];
+
 /** Where QR links point: this Burrow's own address (so a dev print points at dev). */
 export const linkBase = () => globalThis.location?.origin ?? "";
 
@@ -144,6 +147,17 @@ function pictureWithId(l: LabelCanvas, pic: HTMLImageElement, box: Box, id: stri
   idTag(l, id, { x: tag.x, y: tag.y + 0.25, w, h: h - 0.5 }, "center", size);
 }
 
+/**
+ * An icon (vector) as big as fits in `box` beside the ID, which sits in the bottom-right corner
+ * as usual.
+ */
+function iconWithId(l: LabelCanvas, icon: HTMLImageElement, box: Box, id: string) {
+  const size = 1.7;
+  const tagW = l.measure(id, size, "mono", 500) + 0.8;
+  l.vector(icon, { ...box, w: box.w - tagW });
+  idTag(l, id, box, "right", size);
+}
+
 function halfFrame(l: LabelCanvas, t: LabelThing) {
   l.at(HALF_FRAME.x, HALF_FRAME.y, 0, () => l.stitch(FLAG_HALF, t.seq));
 }
@@ -186,6 +200,10 @@ const cableName: Template = {
   },
 };
 
+/** The cable's pictures come from what it belongs to, else from itself. */
+const cablePhoto = (t: LabelThing) => t.owner?.picture ?? t.picture;
+const cableIcon = (t: LabelThing) => (t.owner ? t.owner.icon : t.icon) ?? t.icon;
+
 const cablePicture: Template = {
   id: "cable-picture",
   name: "Cable · picture",
@@ -193,14 +211,18 @@ const cablePicture: Template = {
   media: ["50x30"],
   perSticker: 1,
   options: [
-    { key: "style", label: "Picture", kind: "choice", choices: STYLE_CHOICES, default: "dither" },
+    { key: "style", label: "Picture", kind: "choice", choices: CABLE_PICTURE_CHOICES, default: "dither" },
     CODE,
   ],
-  pictures: (t) => [t.owner?.picture ?? t.picture],
+  pictures: (t, o) => [o.style === "icon" ? cableIcon(t) : null, cablePhoto(t)],
   draw: (l, [t], o, img) => {
     if (!t) return;
-    const url = t.owner?.picture ?? t.picture;
+    const iconUrl = o.style === "icon" ? cableIcon(t) : null;
+    const icon = iconUrl ? img.get(iconUrl) : undefined;
+    const url = cablePhoto(t);
     const pic = url ? img.get(url) : undefined;
+    // An icon asked for but missing: the photo, dithered.
+    const style = (o.style === "icon" ? "dither" : o.style) as PictureStyle;
     cableFlag(l, t, (l, t) => {
       let box = HALF_BOX;
       let id = HALF_ID;
@@ -209,7 +231,8 @@ const cablePicture: Template = {
         ({ box, id } = qrHalf(l, t, o));
         inside = { ...box, h: id.y + id.h - box.y };
       } else halfFrame(l, t);
-      if (pic) return pictureWithId(l, pic, inside, t.id, o.style as PictureStyle);
+      if (icon) return iconWithId(l, icon, inside, t.id);
+      if (pic) return pictureWithId(l, pic, inside, t.id, style);
       l.text(t.owner?.name ?? t.name, box, { max: 4.4, min: 1.6, maxLines: 4 });
       idTag(l, t.id, id);
     });

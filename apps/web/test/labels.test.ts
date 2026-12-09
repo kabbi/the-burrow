@@ -8,7 +8,16 @@ import {
   stitchStrokes,
   type StitchSize,
 } from "../src/scan/stitch.ts";
-import { atkinson, autoLevels, otsu, toInk, type Gray } from "../src/labels/dither.ts";
+import {
+  atkinson,
+  autoLevels,
+  clahe,
+  otsu,
+  thermalTone,
+  toInk,
+  unsharp,
+  type Gray,
+} from "../src/labels/dither.ts";
 import { wrap } from "../src/labels/canvas.ts";
 import { stickers, TEMPLATES } from "../src/labels/templates.ts";
 import { nudgeFromTest, shiftRaster } from "../src/labels/alignment.ts";
@@ -169,6 +178,48 @@ describe("dithering", () => {
     expect(ink[20 * 40 + 20]).toBe(0); // inside stays paper
     expect(ink[0]).toBe(0);
     expect(ink.reduce((a, b) => a + b, 0)).toBeGreaterThan(40);
+  });
+});
+
+describe("photo tone for thermal paper (D-048)", () => {
+  const ramp = (w: number, h: number, f: (x: number, y: number) => number): Gray => ({
+    width: w,
+    height: h,
+    data: Float32Array.from({ length: w * h }, (_, i) => f(i % w, Math.floor(i / w))),
+  });
+
+  it("CLAHE spreads the tones of a dull dark patch, within its clip limit, and stays in range", () => {
+    // Left half: dark, low contrast (tones 20…59 scattered); right half bright.
+    const g = ramp(128, 64, (x, y) => (x < 64 ? 20 + ((x * 7 + y * 13) % 40) : 230));
+    const out = clahe(g, 4, 2.5);
+    const spread = (d: Float32Array) => {
+      const left = [...d].filter((_, i) => i % 128 < 64);
+      const mean = left.reduce((a, b) => a + b, 0) / left.length;
+      return Math.sqrt(left.reduce((a, b) => a + (b - mean) ** 2, 0) / left.length);
+    };
+    const gain = spread(out.data) / spread(g.data);
+    expect(gain).toBeGreaterThan(1.5);
+    expect(gain).toBeLessThan(4);
+    for (const v of out.data) expect(v >= 0 && v <= 255).toBe(true);
+  });
+
+  it("unsharp makes an edge steeper and leaves flat areas alone", () => {
+    const g = ramp(20, 1, (x) => (x < 10 ? 100 : 150));
+    const out = unsharp(g, 1.5, 1);
+    expect(out.data[9]!).toBeLessThan(100);
+    expect(out.data[10]!).toBeGreaterThan(150);
+    expect(out.data[0]!).toBeCloseTo(100, 0);
+  });
+
+  it("thermal tone lifts midtones and keeps black off solid", () => {
+    const out = thermalTone(
+      ramp(3, 1, (x) => [0, 128, 255][x]!),
+      0.75,
+      0.06,
+    );
+    expect(out.data[0]!).toBeCloseTo(255 * 0.06, 1);
+    expect(out.data[1]!).toBeGreaterThan(150);
+    expect(out.data[2]!).toBeCloseTo(255, 1);
   });
 });
 

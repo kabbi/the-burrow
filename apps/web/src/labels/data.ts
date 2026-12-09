@@ -12,11 +12,28 @@ export type LabelThing = {
   kind: string;
   /** Declared fields with a value, in the kind's order. */
   fields: LabelField[];
-  /** The thing's own cover picture (full size). */
+  /** The thing's own picture (full size): its cover's cut-out if there is one (D-048), else the cover. */
   picture: string | null;
+  /** Its icon (an SVG from the icon set), if it has one. */
+  icon: string | null;
   /** What it belongs to: the other end of "accessory of", else "part of" (a cable → its device). */
-  owner: { id: string; name: string; picture: string | null } | null;
+  owner: { id: string; name: string; picture: string | null; icon: string | null } | null;
 };
+
+/**
+ * The pictures a label can use: the cover cut out of its background if Burrow made one (small
+ * pictures read far better without the table behind the thing), else the cover; and the icon.
+ */
+function pictures(d: ThingDetail): { picture: string | null; icon: string | null } {
+  const cover = d.thing.cover;
+  const cut =
+    cover && d.assets.find((a) => a.role === "cutout" && a.data.fromAssetId === cover.id && a.imageUrl);
+  const icon = d.assets.find((a) => a.role === "icon" && a.imageUrl);
+  return {
+    picture: (cut ? cut.imageUrl : null) ?? cover?.imageUrl ?? null,
+    icon: icon?.imageUrl ?? null,
+  };
+}
 
 /** Field types that make sense as a short line on a label. */
 const SHORT = new Set(["text", "number", "money", "date", "select", "boolean"]);
@@ -45,7 +62,7 @@ export async function loadLabelThing(id: string): Promise<LabelThing> {
   let owner: LabelThing["owner"] = null;
   if (rel) {
     const o = await get<ThingDetail>(`/things/${encodeURIComponent(rel.other.id)}`);
-    owner = { id: o.thing.id, name: o.thing.name, picture: o.thing.cover?.imageUrl ?? null };
+    owner = { id: o.thing.id, name: o.thing.name, ...pictures(o) };
   }
   return {
     id: t.id,
@@ -53,7 +70,7 @@ export async function loadLabelThing(id: string): Promise<LabelThing> {
     name: t.name,
     kind: t.kind,
     fields,
-    picture: t.cover?.imageUrl ?? null,
+    ...pictures(d),
     owner,
   };
 }
