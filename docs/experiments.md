@@ -390,3 +390,23 @@ matches your own shell's command line.
   mostly their 50 history events and children), 0.41 MB gzipped, ~0.85 s to build.
 - Not tried yet: a real phone, airplane mode (vs a dead server), sign-out wiping with auth on, a
   larger prod-sized DB.
+
+## 2026-12-09 · Label pictures and cut-outs (D-048), dev
+
+- Four dev photos (supplement bottle in a hand, pill box in a hand, two boards) at a cable half's
+  182 × 86 dots, side by side: old levels + Atkinson / new tone / old on a cut-out / new on a
+  cut-out. The last one wins clearly: "Fluoxétine Teva Santé 20 mg" and "MP Agepi" become readable.
+  CLAHE makes circuit boards busier, but they were readable already.
+- Background removal, CPU, in Node: ormbg q8 (44 MB) and fp32 3–4 s in WASM, masks with holes in a
+  dark PCB and the hand kept. BiRefNet-lite (224 MB): `std::bad_alloc` in WASM (fixed 1024 input,
+  fp16 too); native onnxruntime-node 10–12 s, 6–11 GB peak, very clean masks; pnpm 10.32 dies
+  ("invalid array length") unpacking onnxruntime-node 1.23/1.30, and the image is Alpine anyway.
+  rembg u2net (Python, CPU) 0.3 s, masks as clean as BiRefNet's on these; in onnxruntime-web
+  1.5 s, ~1 GB peak. Taken.
+- Bug found end to end, not by the tests (they stub the model): sharp turns a one-channel raw mask
+  into RGB when resizing, so masks came out three times too long and crops were nonsense.
+  `extractChannel(0)`, plus a test of that step.
+- Dev: cut-outs for B-0020, B-0090, B-0187, B-0192 (by hand, ~2.3 s each after the first load);
+  a new thing with an uploaded photo got its cut-out by itself (actor `burrow`) within seconds.
+  Every cable-picture sticker still decodes (Stitch), icons too.
+- Not tried yet: printed on the B1; the backfill script on the whole dev DB; prod.

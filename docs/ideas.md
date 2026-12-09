@@ -208,7 +208,13 @@ Loosely ordered. ✓ = done in some form.
   on real things. Build it once real prints show which knobs matter.
 - Fold margin per cable thickness (presets for thicker flags), and a bigger picture in flag halves
   (the ID line takes height; put it beside the picture).
-- Background removal (rembg) before dithering, so device photos become clean silhouettes.
+- ~~Background removal before dithering~~ (done, D-048: cut-outs).
+- Pictures drawn for labels: a model turning the cut-out into a simple line drawing or pictogram
+  (image-to-image, e.g. a hosted image model, quoted per D-007; or Claude writing a small SVG from
+  the photo). Local diffusion is out on the shared 8 GB GPU. Try on a few things whose cut-outs
+  still don't read, and keep the result as a `sprite` asset the label can pick.
+- Cut-outs: contain instead of cover for tall things on flag halves (a bottle loses its top and
+  bottom); BiRefNet if a glibc image and a working native install ever come along (cleaner edges).
 - Read the loaded roll from the printer (Niimbot rolls carry RFID: `fetchRfidInfo`) and pick media.
 - More media (P-touch 12/24 mm tape, Brother 62 mm) and a print bridge `Printer` for network
   printers.

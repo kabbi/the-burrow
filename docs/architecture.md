@@ -88,6 +88,8 @@ fields HomeBox still owns.
   (in `routes/assets.ts`) applies chosen page values, the shop picture and the cover (D-023).
 - `vision.ts`: "looks like" search: DINOv2-small vectors on the CPU (onnxruntime-web), cached per
   media file in `image_vectors` (D-019).
+- `cutout.ts`: cut-outs (D-048): U²-Net on the CPU (onnxruntime-web) removes a cover photo's
+  background into a `cutout` asset; `watch()` hooks the store's `onAppend` so new covers get one.
 - `telegram/`: `api.ts` (minimal Bot API client, long polling), `bot.ts` (the photo bot: sessions in
   `tg_sessions`, menus, matching by looks + the `photo-thing` AI task; an album is a batch of
   new things, one session per photo under a batch session) (D-019, D-029). Who may use it: accounts
@@ -139,7 +141,7 @@ on phones (≤ 720 px); Workshop pages share a side nav.
   the same decoders in Node against the kit's fixtures.
 - `labels/` (D-045): label printing. `media.ts` (stock sizes), `templates.ts` (layouts in mm),
   `canvas.ts` (draws to 1-bit rasters at printer dpi), `dither.ts` (pictures), `data.ts` (what a
-  label shows: fields, cover, the owner's cover through `accessory_of`), `printers.ts` +
+  label shows: fields, the cover's cut-out else the cover, icons, the owner's through `accessory_of`), `printers.ts` +
   `niimbot.ts` (Web Bluetooth via niimbluelib, loaded on demand), `alignment.ts` (test sticker,
   per-printer sideways nudge). `pages/Labels.tsx` is `/labels`.
 - PWA (D-046): `public/manifest.webmanifest`, `public/icons/`, `public/sw.js` (shell + hashed

@@ -994,3 +994,37 @@ This replaces D-046's "never cache /api".
   search, stock families) or running the Store in the browser. For read-only, the pack reuses the
   server's own code and the app doesn't change. Revisit when offline _writes_ matter: the event
   log (D-002) is the natural sync protocol, with Store in the browser on SQLite WASM + OPFS.
+
+## D-048 · Cut-outs: covers lose their background; label photos toned for thermal paper (2026-12-09)
+
+Dithered photos on 18 mm cable flags were hard to read: the thing was small and the table behind
+it took half the dots. Removing the background and cropping to the thing gave the biggest gain;
+tone steps aimed at thermal paper did the rest.
+
+- **Cut-out asset**: a new role, `cutout`: a transparent PNG of a photo with its background removed,
+  cropped to the thing (3 % room), at most 1200 px, with `data.fromAssetId`, `data.crop` and
+  `data.generator`. It comes after photo, product and sprite in the cover order, so it never takes
+  over a cover by itself. The photo stays as it was.
+- **Made by Burrow** (`apps/server/src/cutout.ts`): U²-Net (`u2net`, Apache-2.0, rembg's copy,
+  176 MB, checked by size and SHA-256), on the CPU via onnxruntime-web like D-019's vision model:
+  ~2 s and ~1 GB per photo, one at a time, the model let go after 2 minutes idle. Downloaded to the
+  models dir on first use. No GPU box, no new dependency, same in dev and the Alpine image.
+- **When**: whenever a picture is added and becomes the cover, or a picture is picked as the cover,
+  and it has no cut-out yet, from anywhere (web, bot, API): the store now calls `onAppend` after
+  each write and `Cutouts.watch()` listens (actor `burrow`). "Cut out" on the Assets panel makes
+  one by hand from the photo shown. Older covers: `pnpm --filter @burrow/server cutouts
+  [--dry-run] [--limit N]`.
+- **Why U²-Net**: BiRefNet-lite (MIT) gave the best masks but needs >4 GB at its fixed 1024 px
+  input, past onnxruntime-web's WASM limit; native onnxruntime-node needs glibc (the image is
+  Alpine) and pnpm crashes unpacking its 97 MB tarball. ormbg (Apache-2.0) fits but punched holes
+  in dark circuit boards and kept the hand holding a bottle. U²-Net's masks matched BiRefNet's on
+  the test photos at label size.
+- **Labels use it**: a thing's label picture is its cover's cut-out if there is one, else the cover
+  (`labels/data.ts`), also for the owner's picture on cable flags.
+- **Photo tone** (`dither` style, `labels/dither.ts`), at the printer's own dots: levels → CLAHE
+  (4 × 4 tiles, clip 2.5) → unsharp mask (σ 1.5 dots) → gamma 0.75 with the darkest tone lifted to
+  6 % grey (dot gain makes midtones print darker) → Atkinson. The picture is sized to the exact
+  dots before any of this, so nothing rescales a dithered image.
+- **Icon on cable flags**: "Picture: Icon" draws the owner's (else its own) icon asset as vector art,
+  crisp and threshold-clean; without an icon it falls back to the dithered photo.
+- Not done: image-to-image or drawn-from-scratch pictures (ideas.md).
