@@ -19,7 +19,7 @@ import { edgeFill } from "../ui/edge.ts";
 const ModelViewer = lazy(() => import("./ModelViewer.tsx"));
 
 export { ROLE_LABEL };
-const PICTURE_ROLES: AssetRole[] = ["photo", "product", "sprite", "icon", "other"];
+const PICTURE_ROLES: AssetRole[] = ["photo", "product", "sprite", "cutout", "icon", "other"];
 
 interface AssetConfig {
   roles: AssetRole[];
@@ -81,6 +81,18 @@ export function Assets({
     await act(
       () => post<AssetsReply>(`/things/${thingId}/assets/generate-model`, { fromAssetId: source.id }),
       "3D model made — check it, it's a guess",
+    );
+    setBusy(null);
+  };
+
+  /** The photo a cut-out is made from (D-048): the one shown, else our first photo. */
+  const cutFrom = source?.role === "cutout" ? assets.find((a) => a.role === "photo" && isPhoto(a)) : source;
+  const makeCutout = async () => {
+    if (!cutFrom) return;
+    setBusy("Cutting it out of the background…");
+    await act(
+      () => post<AssetsReply>(`/things/${thingId}/assets/cutout`, { fromAssetId: cutFrom.id }),
+      "Cut-out made",
     );
     setBusy(null);
   };
@@ -218,6 +230,17 @@ export function Assets({
           >
             Icon
           </button>
+          {cutFrom && (
+            <button
+              type="button"
+              className="btn small"
+              disabled={Boolean(busy)}
+              title="Remove the background and crop to the thing (on this server, free). Cover photos get one by themselves; labels use it."
+              onClick={() => void makeCutout()}
+            >
+              Cut out
+            </button>
+          )}
           {cfg?.sf3d.ok && source && (
             <button
               type="button"
