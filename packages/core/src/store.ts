@@ -126,7 +126,7 @@ const ASSET_PATCH_KEYS = [
 const FILE_RE = /^[\w.-]+$/;
 
 /** Cover fallback order when nobody picked one. Models only count once they have a poster. */
-const COVER_ORDER: AssetRole[] = ["photo", "product", "sprite", "icon", "other", "model"];
+const COVER_ORDER: AssetRole[] = ["photo", "product", "sprite", "cutout", "icon", "other", "model"];
 
 /**
  * The Burrow core: an append-only event log plus projections (things, edges,
@@ -141,6 +141,11 @@ export class Store {
    * signed-in account of the current request (D-032). "you" is the pre-accounts actor.
    */
   currentActor: () => string = () => "you";
+  /**
+   * Called with every event once it's applied (inside the caller's transaction, if any): for
+   * work that follows a write, like cutting out a new photo (D-048). Must not throw or write.
+   */
+  onAppend: ((e: BurrowEvent) => void) | null = null;
 
   constructor(db: Db, opts: StoreOptions = {}) {
     this.db = db;
@@ -155,7 +160,7 @@ export class Store {
   // ------------------------------------------------------------ write side
 
   append(body: EventBody, actor = this.currentActor(), undoOf: number | null = null): BurrowEvent {
-    return tx(this.db, () => {
+    const applied = tx(this.db, () => {
       this.validate(body);
       const at = this.now();
       // Links are filed under their "from" thing so they show up in its history.
@@ -168,6 +173,12 @@ export class Store {
       this.apply(event);
       return event;
     });
+    try {
+      this.onAppend?.(applied);
+    } catch {
+      // A listener's trouble isn't the write's.
+    }
+    return applied;
   }
 
   createThing(input: CreateThingInput, actor = this.currentActor()): ThingView {

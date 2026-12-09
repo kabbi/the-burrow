@@ -29,6 +29,18 @@ describe("ids", () => {
 });
 
 describe("Store", () => {
+  it("tells a listener about each write once it's applied, and a listener's error doesn't fail it", () => {
+    const store = Store.open(":memory:");
+    const seen: string[] = [];
+    store.onAppend = (e) => {
+      seen.push(`${e.body.type}:${store.get(e.body.type === "thing.created" ? e.body.id : "")?.name ?? "?"}`);
+      throw new Error("listener trouble");
+    };
+    const t = store.createThing({ name: "Lamp", kind: "room" });
+    expect(t.name).toBe("Lamp");
+    expect(seen).toEqual(["thing.created:Lamp"]);
+  });
+
   it("creates things with sequential ids and provenance", () => {
     const s = store();
     const a = s.createThing({ name: "Kitchen", kind: "room" });

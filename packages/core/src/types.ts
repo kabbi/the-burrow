@@ -147,9 +147,10 @@ export interface ThingView extends Thing {
 /**
  * What an asset represents. One thing can have many of each; one of them is the cover.
  * photo: our own photo, in place · product: marketing / shop photo · icon: from an open icon set ·
- * sprite: stylized 2D art (inventory screens) · model: 3D (glb, stl) · other: drawings, scans…
+ * sprite: stylized 2D art (inventory screens) · cutout: a photo with its background removed and
+ * cropped to the thing (made by Burrow, D-048) · model: 3D (glb, stl) · other: drawings, scans…
  */
-export const ASSET_ROLES = ["photo", "product", "icon", "sprite", "model", "other"] as const;
+export const ASSET_ROLES = ["photo", "product", "icon", "sprite", "cutout", "model", "other"] as const;
 export type AssetRole = (typeof ASSET_ROLES)[number];
 
 export interface Asset {
