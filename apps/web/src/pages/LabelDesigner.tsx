@@ -16,7 +16,7 @@ import { useAction } from "../lib/hooks.ts";
 import { ROLE_LABEL } from "../lib/roles.ts";
 import { rasterCanvas, rasterPng, type Placement, type Raster } from "../labels/canvas.ts";
 import { loadLabelThing, type LabelThing, type PictureChoice } from "../labels/data.ts";
-import { MAX_ZOOM, turnedOnce, type Framing, type LabelDesign } from "../labels/design.ts";
+import { MAX_ZOOM, MIN_ZOOM, turnedOnce, type Framing, type LabelDesign } from "../labels/design.ts";
 import { mediaById, MEDIA } from "../labels/media.ts";
 import { DEFAULT_DPI } from "../labels/printers.ts";
 import { isCancel, prefs, print, savePrefs, usePrinter } from "../labels/printing.ts";
@@ -170,7 +170,7 @@ export function LabelDesigner() {
   const zoomRef = useRef<(by: number) => void>(() => {});
   zoomRef.current = (by) =>
     design &&
-    frame({ zoom: Math.max(1, Math.min(MAX_ZOOM, Math.round(design.picture.zoom * by * 100) / 100)) });
+    frame({ zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(design.picture.zoom * by * 100) / 100)) });
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -307,7 +307,7 @@ export function LabelDesigner() {
                     Zoom
                     <input
                       type="range"
-                      min={1}
+                      min={MIN_ZOOM}
                       max={MAX_ZOOM}
                       step={0.05}
                       value={zoom}

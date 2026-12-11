@@ -270,26 +270,41 @@ describe("alignment", () => {
 describe("label designs (D-049)", () => {
   const box = { x: 10, y: 5, w: 20, h: 10 };
 
-  it("covers the box, turns a tall picture to lie along a wide box, and pans within the overflow", () => {
+  const r = (v: number) => Math.round(v * 1e6) / 1e6;
+  const of = (g: ReturnType<typeof frameGeometry>, ...k: (keyof typeof g)[]) => k.map((x) => r(g[x]));
+
+  it("covers the box, turns a tall picture to lie along a wide box", () => {
     const tall = frameGeometry(100, 200, box, { fit: "cover", turn: "auto" });
     expect(tall.quarters).toBe(1);
-    // Turned it is 200 × 100: fills 20 × 10 exactly, nothing to move.
-    expect([tall.dw, tall.dh, tall.slackX, tall.slackY]).toEqual([20, 10, 0, 0]);
-    const square = frameGeometry(100, 100, box, { fit: "cover", zoom: 2, pan: { x: 1, y: -0.5 } });
-    expect(square.quarters).toBe(0);
-    expect([square.dw, square.dh]).toEqual([40, 40]);
-    expect([square.fw, square.fh, square.fx, square.fy]).toEqual([20, 10, 10, 5]);
-    expect([square.slackX, square.slackY]).toEqual([10, 15]);
-    expect([square.ox, square.oy]).toEqual([10, -7.5]);
-    // A pan past the edge stops at it.
-    expect(frameGeometry(100, 100, box, { fit: "cover", zoom: 2, pan: { x: 5, y: 0 } }).ox).toBe(10);
+    // Turned it is 200 × 100: fills 20 × 10 exactly; it can still be pushed a quarter of the box.
+    expect(of(tall, "dw", "dh", "fx", "fy", "fw", "fh", "slackX", "slackY")).toEqual([
+      20, 10, 10, 5, 20, 10, 5, 2.5,
+    ]);
+  });
+
+  it("pans a zoomed picture to its edge and a quarter of the box past it, leaving paper", () => {
+    const square = frameGeometry(100, 100, box, { fit: "cover", zoom: 2, pan: { x: 1, y: 0 } });
+    expect(of(square, "dw", "dh", "slackX", "slackY")).toEqual([40, 40, 15, 17.5]);
+    // Its centre 15 mm right of the box's: its left edge 5 mm inside the box, paper before it.
+    expect(of(square, "fx", "fw", "cx", "fy", "fh")).toEqual([15, 15, 20, 5, 10]);
+    // A pan past the end stops there.
+    expect(frameGeometry(100, 100, box, { fit: "cover", zoom: 2, pan: { x: 5, y: 0 } }).fx).toBe(15);
+  });
+
+  it("zooms out below the fit, the picture smaller than its box and free to move in it", () => {
+    const g = frameGeometry(100, 100, box, { fit: "cover", zoom: 0.5 });
+    expect(of(g, "dw", "dh", "fx", "fy", "fw", "fh")).toEqual([10, 10, 15, 5, 10, 10]);
+    const moved = frameGeometry(100, 100, box, { fit: "cover", zoom: 0.5, pan: { x: -1, y: 1 } });
+    // Left: 5 mm of room, then 5 mm (a quarter of the box) past the edge: half of it off the label.
+    expect(of(moved, "slackX", "fx", "fw", "slackY")).toEqual([10, 10, 5, 2.5]);
+    expect(frameGeometry(100, 100, box, { zoom: 0.01 }).dw).toBe(2.5);
   });
 
   it("contains a picture until zoomed past the box", () => {
     const g = frameGeometry(100, 100, box, {});
-    expect([g.fw, g.fh, g.slackX, g.slackY]).toEqual([10, 10, 0, 0]);
+    expect(of(g, "fw", "fh", "fx")).toEqual([10, 10, 15]);
     const z = frameGeometry(100, 100, box, { zoom: 3 });
-    expect([z.fw, z.fh, z.slackX, z.slackY].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([20, 10, 5, 10]);
+    expect(of(z, "fw", "fh")).toEqual([20, 10]);
   });
 
   it("takes a fixed turn, any number of quarters", () => {

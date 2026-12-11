@@ -1048,12 +1048,13 @@ single `/labels` page (its templates, rendering, codes, margins and printer part
   thing, then the template's options. _Picture_: Automatic (the cut-out or cover, of the owner for
   cable flags; an icon when there's no photo), None, or any of the thing's and its owner's
   pictures (cut-outs first). Picking an icon draws it as vector art (this replaces "Picture: Icon");
-  a photo gets Tone. _Framing_: drag the picture on the preview to pan it, zoom 1–4× (slider or
-  wheel), turn a quarter either way, Reset. Both halves of a cable flag follow (the drag is mapped
+  a photo gets Tone. _Framing_: drag the picture on the preview to pan it, zoom 0.25–4× (slider or
+  wheel; below 1 it shrinks inside its box), turn a quarter either way, Reset. A drag goes as far
+  as the picture's edge reaching the box's, plus a quarter of the box beyond (paper shows there). Both halves of a cable flag follow (the drag is mapped
   through each picture's own transform, `LabelCanvas.placed`). The framing is relative to the
   overflow (−1…1), so it survives a redraw at another dpi. Replaces the "Turn picture" option.
-- **Thing page**: a Labels panel under the pictures (label assets are left out of Pictures & models):
-  each saved label with Print, a click to Edit, and remove (undoable); Design for a new one.
+- **Thing page**: a small Labels panel under Links (label assets are left out of Pictures &
+  models): a row per saved label (a thumbnail to click to Edit, print and remove icons), New.
 - **Print queue** (`/labels?ids=…`, Workshop › Labels): add things; each row shows its saved labels
   to pick from (newest first), Edit, or Design (coming back to the queue). Things without one are
   skipped, or printed with a template and its remembered settings (not saved). The tiny-ID sheet

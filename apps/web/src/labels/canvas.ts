@@ -83,22 +83,30 @@ export type FrameGeometry = {
   /** The picture's drawn size, turned and zoomed. */
   dw: number;
   dh: number;
-  /** The frame it shows through (the box for cover; up to the box for contain). */
+  /** The part of the box it covers (all of it, unless zoomed out or moved past an edge). */
   fx: number;
   fy: number;
   fw: number;
   fh: number;
-  /** How far the picture can move each way from centred (half its overflow). */
+  /** How far its centre can move each way from the box's centre (pan ±1). */
   slackX: number;
   slackY: number;
-  /** Its centre's offset from the frame's centre. */
-  ox: number;
-  oy: number;
+  /** Its centre, from the frame's top-left corner. */
+  cx: number;
+  cy: number;
 };
+
+export const MIN_ZOOM = 0.25;
+/** A picture can be pushed this much of the box past its edge, leaving paper there. */
+const OVERSHOOT = 0.25;
 
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
 
-/** Turn, fit, zoom and pan a `iw × ih` picture into `box`. */
+/**
+ * Turn, fit, zoom and pan a `iw × ih` picture into `box`. Zoom 1 fits it (cover: fills the box;
+ * contain: all of it shows), below 1 it shrinks inside, above it crops in. Pan ±1 moves its centre
+ * as far as it goes: an edge to the box's edge, plus OVERSHOOT of the box beyond.
+ */
 export function frameGeometry(iw: number, ih: number, box: Box, opts: PictureOptions = {}): FrameGeometry {
   const quarters =
     opts.turn === "auto"
@@ -106,27 +114,23 @@ export function frameGeometry(iw: number, ih: number, box: Box, opts: PictureOpt
       : ((Math.round(opts.turn ?? 0) % 4) + 4) % 4;
   const [w, h] = quarters % 2 ? [ih, iw] : [iw, ih];
   const cover = opts.fit === "cover";
-  const zoom = Math.max(1, Math.min(8, opts.zoom ?? 1));
+  const zoom = Math.max(MIN_ZOOM, Math.min(8, opts.zoom ?? 1));
   const scale = (cover ? Math.max : Math.min)(box.w / w, box.h / h) * zoom;
   const dw = w * scale;
   const dh = h * scale;
-  const fw = cover ? box.w : Math.min(dw, box.w);
-  const fh = cover ? box.h : Math.min(dh, box.h);
-  const slackX = Math.max(0, (dw - fw) / 2);
-  const slackY = Math.max(0, (dh - fh) / 2);
-  return {
-    quarters,
-    dw,
-    dh,
-    fx: box.x + (box.w - fw) / 2,
-    fy: box.y + (box.h - fh) / 2,
-    fw,
-    fh,
-    slackX,
-    slackY,
-    ox: clamp1(opts.pan?.x ?? 0) * slackX,
-    oy: clamp1(opts.pan?.y ?? 0) * slackY,
-  };
+  // Never so far that less than a fifth of it (or of the box) stays on the label.
+  const reach = (d: number, b: number) =>
+    Math.min(Math.abs(d - b) / 2 + OVERSHOOT * b, (d + b) / 2 - 0.2 * Math.min(d, b));
+  const slackX = Math.max(0, reach(dw, box.w));
+  const slackY = Math.max(0, reach(dh, box.h));
+  // The picture's centre, then the part of the box it covers.
+  const pcx = box.x + box.w / 2 + clamp1(opts.pan?.x ?? 0) * slackX;
+  const pcy = box.y + box.h / 2 + clamp1(opts.pan?.y ?? 0) * slackY;
+  const fx = Math.max(box.x, pcx - dw / 2);
+  const fy = Math.max(box.y, pcy - dh / 2);
+  const fw = Math.max(0.1, Math.min(box.x + box.w, pcx + dw / 2) - fx);
+  const fh = Math.max(0.1, Math.min(box.y + box.h, pcy + dh / 2) - fy);
+  return { quarters, dw, dh, fx, fy, fw, fh, slackX, slackY, cx: pcx - fx, cy: pcy - fy };
 }
 
 /**
@@ -358,8 +362,8 @@ export class LabelCanvas {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, pw, ph);
     ctx.imageSmoothingQuality = "high";
-    // Drawn about its (panned) centre at full scale, turned; the canvas crops the overflow.
-    ctx.translate(pw / 2 + g.ox * k, ph / 2 + g.oy * k);
+    // Drawn about its (panned) centre at full scale, turned; the canvas crops what's outside the box.
+    ctx.translate(g.cx * k, g.cy * k);
     ctx.rotate((g.quarters * Math.PI) / 2);
     const [sw, sh] = g.quarters % 2 ? [g.dh * k, g.dw * k] : [g.dw * k, g.dh * k];
     ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh);

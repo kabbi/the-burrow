@@ -308,10 +308,6 @@ export function Thing() {
             />
           )}
 
-          {physical && !isTag && (labels.length > 0 || !t.archivedAt) && (
-            <ThingLabels thingId={t.id} assets={labels} />
-          )}
-
           {data.stock.length > 0 && <SameStock thing={t} stock={data.stock} />}
 
           {!isTag && (
@@ -324,6 +320,10 @@ export function Thing() {
                 </p>
               )}
             </section>
+          )}
+
+          {physical && !isTag && (labels.length > 0 || !t.archivedAt) && (
+            <ThingLabels thingId={t.id} assets={labels} />
           )}
 
           <History key={t.id} events={data.events} />

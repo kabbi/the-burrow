@@ -2298,28 +2298,35 @@ a.job:hover .job-go {
   font-size: 12px;
 }
 
-/* Saved labels on a thing's page. */
+/* Saved labels on a thing's page: small rows, out of the way. */
+.thing-labels-panel {
+  gap: 6px;
+}
 .thing-labels {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 4px;
 }
 .thing-labels li {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
 }
 .thing-label-pic img {
   display: block;
-  width: 100%;
+  width: 72px;
   height: auto;
   image-rendering: pixelated;
-  border-radius: 6px;
+  border-radius: 3px;
   background: #fff;
   box-shadow: 0 0 0 1px var(--line);
+}
+.thing-label-name {
+  min-width: 0;
+  line-height: 1.3;
 }
 
 /* The print queue. */

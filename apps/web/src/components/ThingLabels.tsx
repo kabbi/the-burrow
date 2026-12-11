@@ -33,49 +33,47 @@ export function ThingLabels({ thingId, assets }: { thingId: string; assets: Asse
   };
 
   return (
-    <section id="labels" className="panel stack">
+    <section id="labels" className="panel stack thing-labels-panel">
       <div className="row panel-head">
         <h2 className="eyebrow grow">Labels{labels.length ? ` · ${labels.length}` : ""}</h2>
-        <Link className="btn quiet small" to={`/t/${thingId}/label`}>
-          <Icon name="plus" /> Design
+        <Link className="btn ghost small" to={`/t/${thingId}/label`}>
+          <Icon name="plus" /> {labels.length ? "New" : "Design one"}
         </Link>
       </div>
-      {labels.length ? (
+      {labels.length > 0 && (
         <ul className="thing-labels">
           {labels.map(({ asset }) => (
             <li key={asset.id}>
               <Link to={`/t/${thingId}/label?edit=${asset.id}`} className="thing-label-pic" title="Edit">
-                <img src={asset.imageUrl!} alt={`${asset.label ?? "Label"} ${asset.id}`} />
+                <img src={asset.imageUrl!} alt={`${asset.label ?? "Label"} ${asset.id}, edit`} />
               </Link>
-              <div className="row">
-                <span className="small grow">
-                  {asset.label ?? "Label"} <span className="muted">· {timeAgo(asset.addedAt)}</span>
-                </span>
-                <button
-                  type="button"
-                  className="btn small"
-                  disabled={Boolean(busy)}
-                  onClick={() => void reprint(asset.id)}
-                >
-                  <Icon name="print" /> {busy?.id === asset.id ? busy.text : "Print"}
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost small icon"
-                  aria-label={`Remove label ${asset.id}`}
-                  title="Remove"
-                  onClick={() => void act(() => del<AssetsReply>(`/assets/${asset.id}`), "Label removed")}
-                >
-                  <Icon name="x" />
-                </button>
-              </div>
+              <span className="small muted grow thing-label-name">
+                {asset.label ?? "Label"}
+                <br />
+                {busy?.id === asset.id ? busy.text : timeAgo(asset.addedAt)}
+              </span>
+              <button
+                type="button"
+                className="btn ghost small icon"
+                aria-label={`Print label ${asset.id}`}
+                title="Print"
+                disabled={Boolean(busy)}
+                onClick={() => void reprint(asset.id)}
+              >
+                <Icon name="print" />
+              </button>
+              <button
+                type="button"
+                className="btn ghost small icon"
+                aria-label={`Remove label ${asset.id}`}
+                title="Remove"
+                onClick={() => void act(() => del<AssetsReply>(`/assets/${asset.id}`), "Label removed")}
+              >
+                <Icon name="x" />
+              </button>
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="small muted" style={{ margin: 0 }}>
-          No label yet. <Link to={`/t/${thingId}/label`}>Design one</Link> to print it now and again later.
-        </p>
       )}
       {error && <p className="labels-error small">{error}</p>}
     </section>
