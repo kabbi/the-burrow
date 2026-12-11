@@ -1,8 +1,25 @@
 /** What a label can show about a thing (D-045), gathered from the thing's page data. */
 import { parseId } from "@burrow/core/ids";
-import { get, type ThingDetail } from "../lib/api.ts";
+import { get, type AssetView, type ThingDetail } from "../lib/api.ts";
+import { designOf, type LabelDesign } from "./design.ts";
 
 export type LabelField = { key: string; label: string; value: string };
+
+/** A picture the designer offers (D-049): one of the thing's assets, or its owner's. */
+export type PictureChoice = {
+  assetId: string;
+  url: string;
+  thumb: string;
+  role: AssetView["role"];
+  /** An SVG icon: drawn as vector art, not dithered. */
+  vector: boolean;
+  /** Whose it is. */
+  thingId: string;
+  thingName: string;
+};
+
+/** A label saved on the thing (D-049). */
+export type SavedLabel = { asset: AssetView; design: LabelDesign };
 
 export type LabelThing = {
   id: string;
@@ -18,7 +35,39 @@ export type LabelThing = {
   icon: string | null;
   /** What it belongs to: the other end of "accessory of", else "part of" (a cable → its device). */
   owner: { id: string; name: string; picture: string | null; icon: string | null } | null;
+  /** Pictures to pick from: the owner's first (when there is one), then its own. */
+  choices: PictureChoice[];
+  /** Its saved labels, newest first. */
+  labels: SavedLabel[];
 };
+
+/** Roles worth offering for a label, in the order shown: cut-outs read best on paper. */
+const CHOICE_ORDER: AssetView["role"][] = ["cutout", "photo", "product", "sprite", "icon", "other"];
+
+function choicesOf(d: ThingDetail): PictureChoice[] {
+  return d.assets
+    .filter((a) => CHOICE_ORDER.includes(a.role) && a.imageUrl && a.mime.startsWith("image/"))
+    .toSorted((a, b) => CHOICE_ORDER.indexOf(a.role) - CHOICE_ORDER.indexOf(b.role))
+    .map((a) => ({
+      assetId: a.id,
+      url: a.imageUrl!,
+      thumb: a.thumbUrl ?? a.imageUrl!,
+      role: a.role,
+      vector: a.mime === "image/svg+xml",
+      thingId: d.thing.id,
+      thingName: d.thing.name,
+    }));
+}
+
+export function labelsOf(assets: AssetView[]): SavedLabel[] {
+  return assets
+    .filter((a) => a.role === "label" && a.imageUrl)
+    .flatMap((asset) => {
+      const design = designOf(asset.data.design);
+      return design ? [{ asset, design }] : [];
+    })
+    .toSorted((a, b) => b.asset.addedAt.localeCompare(a.asset.addedAt));
+}
 
 /**
  * The pictures a label can use: the cover cut out of its background if Burrow made one (small
@@ -60,9 +109,11 @@ export async function loadLabelThing(id: string): Promise<LabelThing> {
     d.relations.find((r) => r.type === "accessory_of" && r.direction === "out") ??
     d.relations.find((r) => r.type === "part_of" && r.direction === "out");
   let owner: LabelThing["owner"] = null;
+  let ownerChoices: PictureChoice[] = [];
   if (rel) {
     const o = await get<ThingDetail>(`/things/${encodeURIComponent(rel.other.id)}`);
     owner = { id: o.thing.id, name: o.thing.name, ...pictures(o) };
+    ownerChoices = choicesOf(o);
   }
   return {
     id: t.id,
@@ -72,6 +123,8 @@ export async function loadLabelThing(id: string): Promise<LabelThing> {
     fields,
     ...pictures(d),
     owner,
+    choices: [...ownerChoices, ...choicesOf(d)],
+    labels: labelsOf(d.assets),
   };
 }
 

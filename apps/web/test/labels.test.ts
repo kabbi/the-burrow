@@ -18,7 +18,8 @@ import {
   unsharp,
   type Gray,
 } from "../src/labels/dither.ts";
-import { wrap } from "../src/labels/canvas.ts";
+import { frameGeometry, rasterOfRgba, wrap } from "../src/labels/canvas.ts";
+import { designOf, framingOf, turnedOnce } from "../src/labels/design.ts";
 import { stickers, TEMPLATES } from "../src/labels/templates.ts";
 import { nudgeFromTest, shiftRaster } from "../src/labels/alignment.ts";
 
@@ -263,5 +264,63 @@ describe("alignment", () => {
     expect([...shiftRaster(r, 1).ink]).toEqual([0, 1, 0, 0]);
     expect([...shiftRaster(r, -1).ink]).toEqual([0, 0, 1, 0]);
     expect(shiftRaster(r, 0)).toBe(r);
+  });
+});
+
+describe("label designs (D-049)", () => {
+  const box = { x: 10, y: 5, w: 20, h: 10 };
+
+  it("covers the box, turns a tall picture to lie along a wide box, and pans within the overflow", () => {
+    const tall = frameGeometry(100, 200, box, { fit: "cover", turn: "auto" });
+    expect(tall.quarters).toBe(1);
+    // Turned it is 200 × 100: fills 20 × 10 exactly, nothing to move.
+    expect([tall.dw, tall.dh, tall.slackX, tall.slackY]).toEqual([20, 10, 0, 0]);
+    const square = frameGeometry(100, 100, box, { fit: "cover", zoom: 2, pan: { x: 1, y: -0.5 } });
+    expect(square.quarters).toBe(0);
+    expect([square.dw, square.dh]).toEqual([40, 40]);
+    expect([square.fw, square.fh, square.fx, square.fy]).toEqual([20, 10, 10, 5]);
+    expect([square.slackX, square.slackY]).toEqual([10, 15]);
+    expect([square.ox, square.oy]).toEqual([10, -7.5]);
+    // A pan past the edge stops at it.
+    expect(frameGeometry(100, 100, box, { fit: "cover", zoom: 2, pan: { x: 5, y: 0 } }).ox).toBe(10);
+  });
+
+  it("contains a picture until zoomed past the box", () => {
+    const g = frameGeometry(100, 100, box, {});
+    expect([g.fw, g.fh, g.slackX, g.slackY]).toEqual([10, 10, 0, 0]);
+    const z = frameGeometry(100, 100, box, { zoom: 3 });
+    expect([z.fw, z.fh, z.slackX, z.slackY].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([20, 10, 5, 10]);
+  });
+
+  it("takes a fixed turn, any number of quarters", () => {
+    expect(frameGeometry(200, 100, box, { turn: 2 }).quarters).toBe(2);
+    expect(frameGeometry(200, 100, box, { turn: -1 }).quarters).toBe(3);
+    expect(turnedOnce(3, 1)).toBe(0);
+    expect(turnedOnce(0, -1)).toBe(3);
+  });
+
+  it("reads a saved design back, putting bad parts to their defaults", () => {
+    expect(designOf({ template: "x" })).toBeNull();
+    const d = designOf({
+      template: "cable-picture",
+      dpi: 203,
+      options: { code: "qr-id", junk: 4 },
+      picture: { asset: "A-0007", turn: 9, zoom: 99, x: -3, y: "no" },
+    });
+    expect(d).toEqual({
+      v: 1,
+      template: "cable-picture",
+      media: "50x30",
+      dpi: 203,
+      options: { code: "qr-id" },
+      picture: { asset: "A-0007", turn: 3, zoom: 4, x: -1, y: 0 },
+    });
+    expect(framingOf(null)).toEqual({ asset: "auto", turn: "auto", zoom: 1, x: 0, y: 0 });
+  });
+
+  it("turns a saved PNG back into ink, transparent as paper", () => {
+    // black, white, transparent black, mid grey
+    const px = new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 0, 100, 100, 100, 255]);
+    expect([...rasterOfRgba(px, 4, 1, 203).ink]).toEqual([1, 0, 0, 1]);
   });
 });

@@ -11,6 +11,7 @@ import { STITCH_SIZES, type StitchSize } from "../scan/stitch.ts";
 import type { Box, LabelCanvas } from "./canvas.ts";
 import { PICTURE_STYLES, type PictureStyle } from "./dither.ts";
 import type { LabelThing } from "./data.ts";
+import type { Framing } from "./design.ts";
 import type { MediaId } from "./media.ts";
 
 const preset = (w: number, h: number): StitchSize => STITCH_SIZES.find((s) => s.w === w && s.h === h)!;
@@ -34,7 +35,16 @@ export type TemplateOption =
   | { key: string; label: string; kind: "fields"; default: string };
 
 export type Options = Record<string, string>;
-export type Images = Map<string, HTMLImageElement>;
+
+/** A thing's picture, loaded: a photo (dithered) or an icon (drawn as vector art). */
+export type Art = { img: HTMLImageElement; vector: boolean };
+
+/** What a template draws pictures with (D-049): each thing's chosen picture, and its framing. */
+export type Pictures = { of: (t: LabelThing) => Art | null; framing: Framing };
+export const NO_PICTURES: Pictures = {
+  of: () => null,
+  framing: { asset: "none", turn: "auto", zoom: 1, x: 0, y: 0 },
+};
 
 export interface Template {
   id: string;
@@ -44,12 +54,15 @@ export interface Template {
   /** How many things share one sticker (the tiny ID grid takes four). */
   perSticker: number;
   options: TemplateOption[];
-  /** Picture URLs to load before drawing. */
-  pictures?: (t: LabelThing, o: Options) => (string | null)[];
+  /**
+   * Whether it shows a picture: from what the thing belongs to first (a cable's device) or the
+   * thing itself, and what a new design starts with.
+   */
+  picture?: { from: "owner" | "self"; start: "auto" | "none" };
   /** Copies of each thing on the sheet (the tiny grid can repeat an ID). */
   repeat?: (o: Options) => number;
   /** `things` has `perSticker` entries; missing ones are null. */
-  draw: (l: LabelCanvas, things: (LabelThing | null)[], o: Options, img: Images) => void;
+  draw: (l: LabelCanvas, things: (LabelThing | null)[], o: Options, pics: Pictures) => void;
 }
 
 const STYLE_CHOICES: Choice[] = PICTURE_STYLES.map((s) => ({
@@ -57,24 +70,15 @@ const STYLE_CHOICES: Choice[] = PICTURE_STYLES.map((s) => ({
   label: { dither: "Dithered photo", bold: "Bold shape", outline: "Outline" }[s],
 }));
 
-/** Cable picture: the photo in one of the styles, or the thing's icon drawn as it is. */
-/** How the picture stands on the label; "auto" turns it a quarter when that makes it bigger. */
-const turnOption = (fallback: string): TemplateOption => ({
-  key: "turn",
-  label: "Turn picture",
+const TONE: TemplateOption = {
+  key: "style",
+  label: "Tone",
   kind: "choice",
-  choices: [
-    { value: "auto", label: "Auto" },
-    { value: "0", label: "As taken" },
-    { value: "1", label: "↻ 90°" },
-    { value: "2", label: "180°" },
-    { value: "3", label: "↺ 90°" },
-  ],
-  default: fallback,
-});
-const turnOf = (o: Options): number | "auto" => (o.turn === "auto" ? "auto" : Number(o.turn) || 0);
-
-const CABLE_PICTURE_CHOICES: Choice[] = [...STYLE_CHOICES, { value: "icon", label: "Icon" }];
+  choices: STYLE_CHOICES,
+  default: "dither",
+};
+const toneOf = (o: Options): PictureStyle =>
+  PICTURE_STYLES.includes(o.style as PictureStyle) ? (o.style as PictureStyle) : "dither";
 
 /** Where QR links point: this Burrow's own address (so a dev print points at dev). */
 export const linkBase = () => globalThis.location?.origin ?? "";
@@ -154,7 +158,7 @@ function pictureWithId(
   box: Box,
   id: string,
   style: PictureStyle,
-  turn: number | "auto",
+  f: Framing,
 ) {
   const size = 1.7;
   const pad = 0.6;
@@ -163,7 +167,9 @@ function pictureWithId(
   const tag = { x: box.x + box.w - w, y: box.y + box.h - h, w, h };
   l.picture(pic, box, style, {
     fit: "cover",
-    turn,
+    turn: f.turn,
+    zoom: f.zoom,
+    pan: { x: f.x, y: f.y },
     radius: 1,
     holes: [{ x: tag.x - 0.5, y: tag.y - 0.5, w: w + 1, h: h + 1, r: h / 2 + 0.5 }],
   });
@@ -223,30 +229,17 @@ const cableName: Template = {
   },
 };
 
-/** The cable's pictures come from what it belongs to, else from itself. */
-const cablePhoto = (t: LabelThing) => t.owner?.picture ?? t.picture;
-const cableIcon = (t: LabelThing) => (t.owner ? t.owner.icon : t.icon) ?? t.icon;
-
 const cablePicture: Template = {
   id: "cable-picture",
   name: "Cable · picture",
   hint: "Folds around a cable; a picture of what it belongs to (its own picture if it has no link).",
   media: ["50x30"],
   perSticker: 1,
-  options: [
-    { key: "style", label: "Picture", kind: "choice", choices: CABLE_PICTURE_CHOICES, default: "dither" },
-    turnOption("auto"),
-    CODE,
-  ],
-  pictures: (t, o) => [o.style === "icon" ? cableIcon(t) : null, cablePhoto(t)],
-  draw: (l, [t], o, img) => {
+  options: [TONE, CODE],
+  picture: { from: "owner", start: "auto" },
+  draw: (l, [t], o, pics) => {
     if (!t) return;
-    const iconUrl = o.style === "icon" ? cableIcon(t) : null;
-    const icon = iconUrl ? img.get(iconUrl) : undefined;
-    const url = cablePhoto(t);
-    const pic = url ? img.get(url) : undefined;
-    // An icon asked for but missing: the photo, dithered.
-    const style = (o.style === "icon" ? "dither" : o.style) as PictureStyle;
+    const art = pics.of(t);
     cableFlag(l, t, (l, t) => {
       let box = HALF_BOX;
       let id = HALF_ID;
@@ -255,8 +248,8 @@ const cablePicture: Template = {
         ({ box, id } = qrHalf(l, t, o));
         inside = { ...box, h: id.y + id.h - box.y };
       } else halfFrame(l, t);
-      if (icon) return iconWithId(l, icon, inside, t.id);
-      if (pic) return pictureWithId(l, pic, inside, t.id, style, turnOf(o));
+      if (art?.vector) return iconWithId(l, art.img, inside, t.id);
+      if (art) return pictureWithId(l, art.img, inside, t.id, toneOf(o), pics.framing);
       l.text(t.owner?.name ?? t.name, box, { max: 4.4, min: 1.6, maxLines: 4 });
       idTag(l, t.id, id);
     });
@@ -271,18 +264,11 @@ const nameFields: Template = {
   perSticker: 1,
   options: [
     { key: "fields", label: "Fields", kind: "fields", default: "model,serial,purchaseDate" },
-    {
-      key: "picture",
-      label: "Picture",
-      kind: "choice",
-      choices: [{ value: "none", label: "None" }, ...STYLE_CHOICES],
-      default: "none",
-    },
-    turnOption("0"),
+    TONE,
     CODE,
   ],
-  pictures: (t, o) => (o.picture === "none" ? [] : [t.picture]),
-  draw: (l, [t], o, img) => {
+  picture: { from: "self", start: "none" },
+  draw: (l, [t], o, pics) => {
     if (!t) return;
     let box: Box;
     if (isQr(o)) {
@@ -299,11 +285,12 @@ const nameFields: Template = {
       const inner = FULL.inset + FULL.sw / 2 + 2.4;
       box = { x: fx + inner, y: fy + inner, w: FULL.w - 2 * inner, h: FULL.h - 2 * inner };
     }
-    const pic = o.picture !== "none" && t.picture ? img.get(t.picture) : undefined;
-    if (pic) {
-      l.picture(pic, { x: box.x, y: box.y, w: 15, h: box.h }, o.picture as PictureStyle, {
-        turn: turnOf(o),
-      });
+    const art = pics.of(t);
+    if (art) {
+      const at = { x: box.x, y: box.y, w: 15, h: box.h };
+      const f = pics.framing;
+      if (art.vector) l.vector(art.img, at);
+      else l.picture(art.img, at, toneOf(o), { turn: f.turn, zoom: f.zoom, pan: { x: f.x, y: f.y } });
       box = { ...box, x: box.x + 16.2, w: box.w - 16.2 };
     }
     const keys = (o.fields ?? "").split(",").filter(Boolean);

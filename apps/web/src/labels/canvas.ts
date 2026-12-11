@@ -70,7 +70,70 @@ export type PictureOptions = {
   radius?: number;
   /** Rounded boxes (same frame) left blank, for something drawn on top, e.g. an ID tag. */
   holes?: RoundBox[];
+  /** 1 = the fit above; more crops in (D-049). */
+  zoom?: number;
+  /** Where the picture sits in its overflow, -1…1 each way (0 = centred; +x shows more of its left). */
+  pan?: { x: number; y: number };
 };
+
+/** How a picture lands in its box, mm in the box's frame (D-049). */
+export type FrameGeometry = {
+  /** Quarter turns actually applied. */
+  quarters: number;
+  /** The picture's drawn size, turned and zoomed. */
+  dw: number;
+  dh: number;
+  /** The frame it shows through (the box for cover; up to the box for contain). */
+  fx: number;
+  fy: number;
+  fw: number;
+  fh: number;
+  /** How far the picture can move each way from centred (half its overflow). */
+  slackX: number;
+  slackY: number;
+  /** Its centre's offset from the frame's centre. */
+  ox: number;
+  oy: number;
+};
+
+const clamp1 = (v: number) => Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
+
+/** Turn, fit, zoom and pan a `iw × ih` picture into `box`. */
+export function frameGeometry(iw: number, ih: number, box: Box, opts: PictureOptions = {}): FrameGeometry {
+  const quarters =
+    opts.turn === "auto"
+      ? Number(iw !== ih && iw > ih !== box.w > box.h)
+      : ((Math.round(opts.turn ?? 0) % 4) + 4) % 4;
+  const [w, h] = quarters % 2 ? [ih, iw] : [iw, ih];
+  const cover = opts.fit === "cover";
+  const zoom = Math.max(1, Math.min(8, opts.zoom ?? 1));
+  const scale = (cover ? Math.max : Math.min)(box.w / w, box.h / h) * zoom;
+  const dw = w * scale;
+  const dh = h * scale;
+  const fw = cover ? box.w : Math.min(dw, box.w);
+  const fh = cover ? box.h : Math.min(dh, box.h);
+  const slackX = Math.max(0, (dw - fw) / 2);
+  const slackY = Math.max(0, (dh - fh) / 2);
+  return {
+    quarters,
+    dw,
+    dh,
+    fx: box.x + (box.w - fw) / 2,
+    fy: box.y + (box.h - fh) / 2,
+    fw,
+    fh,
+    slackX,
+    slackY,
+    ox: clamp1(opts.pan?.x ?? 0) * slackX,
+    oy: clamp1(opts.pan?.y ?? 0) * slackY,
+  };
+}
+
+/**
+ * Where a picture was put: its box in the frame `m` (mm → printer dots) and how far it can move,
+ * so the designer can tell which picture a pointer is on and turn a drag into a pan (D-049).
+ */
+export type Placement = { box: Box; m: DOMMatrix; slackX: number; slackY: number; quarters: number };
 
 type Picture = {
   img: CanvasImageSource & { width: number; height: number };
@@ -99,6 +162,8 @@ export class LabelCanvas {
   readonly k: number;
   readonly ctx: Canvas2D;
   private readonly pictures: Picture[] = [];
+  /** Every picture drawn, for hit-testing in the designer. */
+  readonly placed: Placement[] = [];
   private readonly bitmaps: Dots[] = [];
   private readonly px: { width: number; height: number };
 
@@ -233,7 +298,10 @@ export class LabelCanvas {
 
   /** A picture in `box` (keeps its aspect, centred), dithered in `style`. */
   picture(img: Picture["img"], box: Box, style: PictureStyle, opts: PictureOptions = {}) {
-    this.pictures.push({ img, box, style, m: this.frame(), opts });
+    const m = this.frame();
+    this.pictures.push({ img, box, style, m, opts });
+    const g = frameGeometry(img.width, img.height, box, opts);
+    this.placed.push({ box, m, slackX: g.slackX, slackY: g.slackY, quarters: g.quarters });
   }
 
   /**
@@ -282,34 +350,22 @@ export class LabelCanvas {
 
   private dither({ img, box, style, m, opts }: Picture): Dots {
     const k = this.k;
-    const quarters =
-      opts.turn === "auto"
-        ? Number(img.width !== img.height && img.width > img.height !== box.w > box.h)
-        : (((opts.turn ?? 0) % 4) + 4) % 4;
-    const sideways = quarters % 2 === 1;
-    // The picture's size as it will stand on the label.
-    const [iw, ih] = sideways ? [img.height, img.width] : [img.width, img.height];
-    const cover = opts.fit === "cover";
-    const scale = (cover ? Math.max : Math.min)(box.w / iw, box.h / ih);
-    const fw = cover ? box.w : iw * scale;
-    const fh = cover ? box.h : ih * scale;
-    const fx = box.x + (box.w - fw) / 2;
-    const fy = box.y + (box.h - fh) / 2;
+    const g = frameGeometry(img.width, img.height, box, opts);
+    const { fx, fy, fw, fh } = g;
     const pw = Math.max(1, Math.round(fw * k));
     const ph = Math.max(1, Math.round(fh * k));
     const { ctx } = makeCanvas(pw, ph);
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, pw, ph);
     ctx.imageSmoothingQuality = "high";
-    // Draw centred at the full scale (the canvas crops a covering picture), turned if asked.
-    const dw = iw * scale * k;
-    const dh = ih * scale * k;
-    ctx.translate(pw / 2, ph / 2);
-    ctx.rotate((quarters * Math.PI) / 2);
-    const [sw, sh] = sideways ? [dh, dw] : [dw, dh];
+    // Drawn about its (panned) centre at full scale, turned; the canvas crops the overflow.
+    ctx.translate(pw / 2 + g.ox * k, ph / 2 + g.oy * k);
+    ctx.rotate((g.quarters * Math.PI) / 2);
+    const [sw, sh] = g.quarters % 2 ? [g.dh * k, g.dw * k] : [g.dw * k, g.dh * k];
     ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh);
     const dots = toInk(grayOfRgba(ctx.getImageData(0, 0, pw, ph).data, pw, ph), style);
-    const outline = cover && opts.radius ? { x: fx, y: fy, w: fw, h: fh, r: opts.radius } : null;
+    const outline =
+      opts.fit === "cover" && opts.radius ? { x: fx, y: fy, w: fw, h: fh, r: opts.radius } : null;
     const holes = opts.holes ?? [];
     if (outline || holes.length)
       for (let j = 0; j < ph; j++)
@@ -382,6 +438,34 @@ export function rasterCanvas(r: Raster): HTMLCanvasElement {
   }
   ctx.putImageData(img, 0, 0);
   return canvas;
+}
+
+/** A saved label back as a raster: dark pixels are ink. */
+export function rasterOfRgba(
+  data: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+  dpi: number,
+): Raster {
+  const ink = new Uint8Array(width * height);
+  for (let i = 0; i < ink.length; i++) {
+    const a = data[4 * i + 3]! / 255;
+    const lum =
+      (0.299 * data[4 * i]! + 0.587 * data[4 * i + 1]! + 0.114 * data[4 * i + 2]!) * a + 255 * (1 - a);
+    ink[i] = lum < 128 ? 1 : 0;
+  }
+  return { width, height, dpi, ink };
+}
+
+export async function rasterOfImage(img: HTMLImageElement, dpi: number): Promise<Raster> {
+  const { ctx } = makeCanvas(img.naturalWidth, img.naturalHeight);
+  ctx.drawImage(img, 0, 0);
+  return rasterOfRgba(
+    ctx.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data,
+    img.naturalWidth,
+    img.naturalHeight,
+    dpi,
+  );
 }
 
 export const rasterPng = (r: Raster) =>
