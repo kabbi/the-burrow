@@ -2137,3 +2137,235 @@ a.job:hover .job-go {
   min-width: 5.5em;
   text-align: center;
 }
+
+/* ---------------------------------------------------------------- label designer, queue (D-049) */
+.printer-panel {
+  margin-top: 16px;
+}
+.printer-panel input[type="range"] {
+  width: 100px;
+}
+.labels-settings input[type="number"],
+.designer input[type="number"],
+.labels input[type="number"] {
+  width: 4em;
+}
+.designer-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .designer-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.designer-stage {
+  position: sticky;
+  top: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .designer-stage {
+    position: static;
+  }
+}
+/* The sticker on its backing paper. */
+.designer-paper {
+  width: 100%;
+  padding: 18px;
+  border-radius: var(--radius-l);
+  background: var(--sunk);
+}
+.designer-paper img,
+.designer-paper .designer-blank {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  touch-action: none;
+  user-select: none;
+}
+.designer-paper img.framable {
+  cursor: grab;
+}
+.designer-paper img.framable:active {
+  cursor: grabbing;
+}
+.designer-blank {
+  display: block;
+  background: #fff;
+}
+.designer-frame {
+  gap: 10px;
+}
+.designer-frame label input[type="range"] {
+  flex: 1;
+  min-width: 120px;
+}
+.designer-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+.designer-actions p {
+  margin: 0;
+}
+.designer-controls > section {
+  gap: 8px;
+}
+.designer-controls .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.designer-templates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.designer-template,
+.designer-picture {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.designer-template:hover,
+.designer-picture:hover {
+  background: var(--tint);
+}
+.designer-template[aria-pressed="true"],
+.designer-picture[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.designer-template img,
+.designer-template .designer-blank {
+  width: 100%;
+  aspect-ratio: 50 / 30;
+  image-rendering: pixelated;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.designer-template-name,
+.designer-picture-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.designer-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.designer-picture {
+  width: 88px;
+  align-items: center;
+  text-align: center;
+}
+.designer-picture-art {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 6px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.designer-picture-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.designer-picture-art img.contain {
+  object-fit: contain;
+  padding: 4px;
+}
+.designer-picture-name {
+  font-weight: 500;
+  font-size: 12px;
+}
+
+/* Saved labels on a thing's page. */
+.thing-labels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.thing-labels li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.thing-label-pic img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* The print queue. */
+.queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.queue-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  flex-wrap: wrap;
+}
+.queue-tick input {
+  width: 20px;
+  height: 20px;
+}
+.queue-name {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-labels {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.queue-label {
+  padding: 2px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+.queue-label[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.queue-label img {
+  display: block;
+  width: 90px;
+  height: auto;
+  image-rendering: pixelated;
+}

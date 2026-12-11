@@ -30,6 +30,7 @@ import { AuthGate } from "./components/SignIn.tsx";
 import { TerminalPage } from "./pages/Terminal.tsx";
 import { Scan } from "./pages/Scan.tsx";
 import { Labels } from "./pages/Labels.tsx";
+import { LabelDesigner } from "./pages/LabelDesigner.tsx";
 import { registerServiceWorker } from "./lib/pwa.ts";
 import { apiConfig } from "./lib/api.ts";
 import { noteAnswer, noteNoNetwork } from "./lib/offline.ts";
@@ -53,6 +54,7 @@ const router = createBrowserRouter([
       { path: "/add", element: <Add /> },
       { path: "/places", element: <Places /> },
       { path: "/t/:id", element: <Thing /> },
+      { path: "/t/:id/label", element: <LabelDesigner /> },
       { path: "/labels", element: <Labels /> },
       { path: "/papers", element: <Papers /> },
       { path: "/tidy", element: <Tidy /> },

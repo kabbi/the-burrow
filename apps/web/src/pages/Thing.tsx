@@ -16,6 +16,7 @@ import { AiSuggest } from "../components/AiSuggest.tsx";
 import { TagEditor } from "../components/Tags.tsx";
 import { Relations } from "../components/Relations.tsx";
 import { Assets } from "../components/Assets.tsx";
+import { ThingLabels } from "../components/ThingLabels.tsx";
 import { BoardViewer } from "../components/BoardViewer.tsx";
 import { LinkEnrich } from "../components/LinkEnrich.tsx";
 import { isUrl } from "../lib/page.ts";
@@ -78,6 +79,7 @@ export function Thing() {
   const physical = kind?.physical ?? true;
 
   const isPlace = kind?.isPlace ?? false;
+  const labels = data.assets.filter((a) => a.role === "label");
   const kindGuessed = t.meta.kind?.source === "ai" && !t.meta.kind.confirmed;
 
   const inside = data.children.length > 0 && (
@@ -122,10 +124,10 @@ export function Thing() {
           ).then((r) => r && navigate(`/t/${r.thing.id}`)),
       },
       {
-        label: "Print a label",
+        label: "Design a label",
         icon: "print" as const,
         hidden: !physical || isTag || Boolean(t.archivedAt),
-        run: () => void navigate(`/labels?ids=${t.id}`),
+        run: () => void navigate(`/t/${t.id}/label`),
       },
       {
         label: "Archive",
@@ -300,10 +302,14 @@ export function Thing() {
             <Assets
               thingId={t.id}
               thingName={t.name}
-              assets={data.assets}
+              assets={data.assets.filter((a) => a.role !== "label")}
               coverId={data.coverId}
               shownId={t.cover?.id ?? null}
             />
+          )}
+
+          {physical && !isTag && (labels.length > 0 || !t.archivedAt) && (
+            <ThingLabels thingId={t.id} assets={labels} />
           )}
 
           {data.stock.length > 0 && <SameStock thing={t} stock={data.stock} />}

@@ -8,6 +8,7 @@ export const ROLE_LABEL: Record<AssetRole, string> = {
   sprite: "2D art",
   cutout: "Cut-out",
   model: "3D model",
+  label: "Label",
   other: "Other",
 };
 
