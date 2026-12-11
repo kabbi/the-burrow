@@ -473,6 +473,41 @@ describe("assets", () => {
     expect((await upload(t.id, Buffer.from("hello"), "filename=x.txt")).status).toBe(400);
   });
 
+  it("saves a designed label, replaces it when edited, never as the cover (D-049)", async () => {
+    const t = (await call<{ thing: { id: string } }>("POST", "/things", { name: "HDMI cable" })).body.thing;
+    const design = (template: string) =>
+      encodeURIComponent(JSON.stringify({ template, dpi: 203, options: { code: "stitch" } }));
+    const save = (query: string, body: Buffer) =>
+      fetch(`${base}/things/${t.id}/assets/label?${query}`, {
+        method: "POST",
+        headers: { "content-type": "image/png" },
+        body: new Uint8Array(body),
+      }).then(async (r) => ({ status: r.status, body: (await r.json()) as Record<string, any> }));
+    const first = await save(`design=${design("cable-name")}&label=Cable`, await png(400, 240));
+    expect(first.status).toBe(201);
+    expect(first.body.asset).toMatchObject({
+      role: "label",
+      label: "Cable",
+      data: { design: { template: "cable-name", dpi: 203 } },
+    });
+    expect(first.body.cover).toBeNull();
+    const edited = await save(
+      `design=${design("cable-picture")}&replaces=${first.body.asset.id}`,
+      await png(400, 241),
+    );
+    expect(edited.body.assets.map((a: { role: string }) => a.role)).toEqual(["label"]);
+    expect(edited.body.events.map((e: { body: { type: string } }) => e.body.type)).toEqual([
+      "asset.added",
+      "asset.removed",
+    ]);
+    expect(edited.body.asset.data.design.template).toBe("cable-picture");
+    expect((await save(`design=${encodeURIComponent("{}")}`, await png(4, 4))).status).toBe(400);
+    const jpeg = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#fff" } })
+      .jpeg()
+      .toBuffer();
+    expect((await save(`design=${design("x")}`, jpeg)).status).toBe(400);
+  });
+
   it("makes a 3D model from a photo with Stable Fast 3D", async () => {
     const t = (await call<{ thing: { id: string } }>("POST", "/things", { name: "Mug" })).body.thing;
     const photo = await upload(t.id, await png(300, 300), "role=product");

@@ -73,6 +73,46 @@ export function assetRoutes({ store, media, sf3d, cutouts }: Deps): Router {
     res.status(201).json(reply(id, { asset: withRef(a) }));
   });
 
+  /**
+   * Save a designed sticker (D-049): the raw body is the exact 1-bit PNG the printer gets,
+   * ?design= the JSON the designer reopens it from (template, options, picture framing, dpi).
+   * ?replaces=A-… removes the label it was edited from, so the thing keeps one per design.
+   */
+  r.post("/things/:id/assets/label", raw, async (req, res) => {
+    const id = store.mustGet(req.params.id).id;
+    const q = z
+      .object({
+        design: z.string().max(8000),
+        label: z.string().max(200).optional(),
+        replaces: z.string().max(20).optional(),
+      })
+      .parse(req.query);
+    let design: unknown;
+    try {
+      design = JSON.parse(q.design);
+    } catch {
+      throw new BurrowError("The design isn't JSON");
+    }
+    const Design = z.object({ template: z.string().min(1).max(60), dpi: z.number().positive() }).loose();
+    const parsed = Design.safeParse(design);
+    if (!parsed.success) throw new BurrowError("A label design needs its template and dpi");
+    if (!Buffer.isBuffer(req.body)) throw new BurrowError("Send the PNG as the request body");
+    const f = await media.ingest(req.body, "label.png");
+    if (f.mime !== "image/png") throw new BurrowError("A label is a PNG");
+    const old = q.replaces ? store.mustGetAsset(q.replaces) : null;
+    if (old && (old.thingId !== id || old.role !== "label"))
+      throw new BurrowError(`${old.id} isn't one of this thing's labels`);
+    const before = store.events({ limit: 1 })[0]?.seq ?? 0;
+    const a = add(id, f, "label", {
+      ...(q.label ? { label: q.label } : {}),
+      data: { design: parsed.data },
+    });
+    if (old && !old.removedAt) store.removeAsset(old.id);
+    // Both events, so one Undo takes an edit back whole.
+    const events = store.events({ thingId: id, after: before });
+    res.status(201).json(reply(id, { asset: withRef(a), events }));
+  });
+
   /** Download a picture (or .glb/.stl) from the web, e.g. a shop's product photo. */
   r.post("/things/:id/assets/from-url", async (req, res) => {
     const id = store.mustGet(req.params.id).id;
