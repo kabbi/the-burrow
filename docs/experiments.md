@@ -410,3 +410,13 @@ matches your own shell's command line.
   a new thing with an uploaded photo got its cut-out by itself (actor `burrow`) within seconds.
   Every cable-picture sticker still decodes (Stitch), icons too.
 - Not tried yet: printed on the B1; the backfill script on the whole dev DB; prod.
+
+## 2026-12-11 · Label designer and saved labels (D-049), dev
+
+- B-0020 (a board): designed as Cable · picture with its cut-out, zoomed 1.8× with the wheel and
+  dragged; both flag halves followed. Saved as A-0225 on B-0020 (kept in dev); Edit reopened it at
+  1.8× on the same template; the queue showed it and drew it from the saved PNG. The cover and the
+  Pictures panel ignore it. The saved PNG (400 × 240) decodes as B-0020 (Stitch 27 × 15).
+- Phone width (390 px): the designer stacks, no sideways scroll.
+- Not tried yet: printing over Bluetooth (headless browser has none), a 300 dpi printer redraw,
+  prod.

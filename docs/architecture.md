@@ -143,7 +143,10 @@ on phones (≤ 720 px); Workshop pages share a side nav.
   `canvas.ts` (draws to 1-bit rasters at printer dpi), `dither.ts` (pictures), `data.ts` (what a
   label shows: fields, the cover's cut-out else the cover, icons, the owner's through `accessory_of`), `printers.ts` +
   `niimbot.ts` (Web Bluetooth via niimbluelib, loaded on demand), `alignment.ts` (test sticker,
-  per-printer sideways nudge). `pages/Labels.tsx` is `/labels`.
+  per-printer sideways nudge), `design.ts` (a saved label's design, D-049), `render.ts` (designs
+  and saved PNGs → rasters), `printing.ts` (the one printer connection, darkness, prefs).
+  `pages/LabelDesigner.tsx` is `/t/:id/label`; `pages/Labels.tsx` is the print queue `/labels`;
+  `components/ThingLabels.tsx` and `PrinterPanel.tsx`. Saved labels are `label` assets.
 - PWA (D-046): `public/manifest.webmanifest`, `public/icons/`, `public/sw.js` (shell + hashed
   bundles cached; share target `POST /share` → Add), registered by `lib/pwa.ts` in production
   builds. Offline, read-only (D-047): `lib/offline.ts` stores `GET /api/offline/pack`

@@ -1028,3 +1028,37 @@ tone steps aimed at thermal paper did the rest.
 - **Icon on cable flags**: "Picture: Icon" draws the owner's (else its own) icon asset as vector art,
   crisp and threshold-clean; without an icon it falls back to the dithered photo.
 - Not done: image-to-image or drawn-from-scratch pictures (ideas.md).
+
+## D-049 · Labels are designed once, saved on the thing, printed again as the same dots (2026-12-11)
+
+The label page was a one-shot printer: pick things and a template, print, and nothing was kept.
+Now the flow is design → save on the thing → print, now or any time later. Replaces D-045's
+single `/labels` page (its templates, rendering, codes, margins and printer parts stay).
+
+- **A saved label is an asset** with the new role `label`: its file is the exact 1-bit PNG the
+  printer gets (drawn at the printer's dpi), its `data.design` the design it was made from
+  (`labels/design.ts`: template, media, dpi, options, picture framing). A reprint sends the PNG's
+  dots, so it matches the first print even after the cover or name changed; a printer at another
+  dpi redraws it from the design. Edit reopens the designer with the design; saving an edit adds
+  the new label and removes the old one (`POST /things/:id/assets/label?design=…&replaces=…`,
+  both events in one Undo). A label is never the cover (the store refuses), isn't offered as a
+  picture anywhere, and is not copied by duplicate, split or merge: it prints the other thing's ID.
+- **Designer** (`/t/:id/label`, `pages/LabelDesigner.tsx`; a thing's More › Design a label, its
+  Labels panel, the queue): the sticker drawn live at printer dots, template cards drawn for this
+  thing, then the template's options. _Picture_: Automatic (the cut-out or cover, of the owner for
+  cable flags; an icon when there's no photo), None, or any of the thing's and its owner's
+  pictures (cut-outs first). Picking an icon draws it as vector art (this replaces "Picture: Icon");
+  a photo gets Tone. _Framing_: drag the picture on the preview to pan it, zoom 1–4× (slider or
+  wheel), turn a quarter either way, Reset. Both halves of a cable flag follow (the drag is mapped
+  through each picture's own transform, `LabelCanvas.placed`). The framing is relative to the
+  overflow (−1…1), so it survives a redraw at another dpi. Replaces the "Turn picture" option.
+- **Thing page**: a Labels panel under the pictures (label assets are left out of Pictures & models):
+  each saved label with Print, a click to Edit, and remove (undoable); Design for a new one.
+- **Print queue** (`/labels?ids=…`, Workshop › Labels): add things; each row shows its saved labels
+  to pick from (newest first), Edit, or Design (coming back to the queue). Things without one are
+  skipped, or printed with a template and its remembered settings (not saved). The tiny-ID sheet
+  is a queue mode: four things share a sticker, so it isn't saved on any one of them.
+- **Printer** (`labels/printing.ts`, `components/PrinterPanel.tsx`): one connection for every
+  page; printing connects first if needed and draws at the connected printer's dpi; darkness and
+  the alignment nudge/test fold into the panel. Remembered settings per template are now the start
+  of a new design, not what prints.
