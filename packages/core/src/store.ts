@@ -524,6 +524,7 @@ export class Store {
       // Pictures: the same files (content-addressed), new asset rows; the chosen cover too.
       const chosen = this.coverId(t.id);
       for (const a of this.assets(t.id)) {
+        if (a.role === "label") continue; // It prints the other one's ID (D-049).
         const copy = this.addAsset(made.id, copyOfAsset(a), actor);
         if (a.id === chosen) this.setCover(made.id, copy.id, actor);
       }
@@ -591,6 +592,7 @@ export class Store {
 
       const chosen = this.coverId(t.id);
       for (const a of this.assets(t.id)) {
+        if (a.role === "label") continue; // It prints the other one's ID (D-049).
         const copy = this.addAsset(made.id, copyOfAsset(a), actor);
         if (a.id === chosen) this.setCover(made.id, copy.id, actor);
       }
@@ -689,7 +691,7 @@ export class Store {
         }
         const files = new Set(this.assets(into.id).map((a) => a.file));
         for (const a of this.assets(t.id))
-          if (!files.has(a.file)) this.addAsset(into.id, copyOfAsset(a), actor);
+          if (!files.has(a.file) && a.role !== "label") this.addAsset(into.id, copyOfAsset(a), actor);
         const kids = this.db
           .prepare("select id, position from things where parent_id = ? and archived_at is null")
           .all(t.id) as { id: string; position: string | null }[];
@@ -868,7 +870,8 @@ export class Store {
 
   /** The asset behind `cover()`. */
   coverAsset(thingId: ThingId): Asset | null {
-    const all = this.assets(thingId).filter((a) => assetRef(a).imageUrl);
+    // A label is a picture of the sticker, not of the thing (D-049).
+    const all = this.assets(thingId).filter((a) => a.role !== "label" && assetRef(a).imageUrl);
     const chosen = this.coverId(thingId);
     return (
       all.find((a) => a.id === chosen) ??
@@ -1635,6 +1638,7 @@ export class Store {
           const a = this.mustGetAsset(b.to);
           if (a.thingId !== b.thingId) throw new BurrowError(`${b.to} belongs to ${a.thingId}`);
           if (a.removedAt) throw new BurrowError(`${b.to} was removed`);
+          if (a.role === "label") throw new BurrowError("A label can't be the cover");
         }
         break;
       case "kind.defined": {

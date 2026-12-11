@@ -484,6 +484,17 @@ describe("assets", () => {
     });
   });
 
+  it("a label is never the cover and stays with its own thing (D-049)", () => {
+    const s = store();
+    const t = s.createThing({ name: "USB-C cable" });
+    const label = s.addAsset(t.id, { role: "label", file: "l.png", mime: "image/png", bytes: 9 });
+    expect(s.mustGet(t.id).cover).toBeNull();
+    expect(() => s.setCover(t.id, label.id)).toThrow(/label/);
+    s.addAsset(t.id, { role: "photo", file: "p.jpg", ...img });
+    const copy = s.duplicate(t.id).thing;
+    expect(s.assets(copy.id).map((a) => a.role)).toEqual(["photo"]);
+  });
+
   it("validates", () => {
     const s = store();
     const a = s.createThing({ name: "A" });
