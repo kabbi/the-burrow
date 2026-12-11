@@ -61,8 +61,11 @@ export type RoundBox = Box & { r: number };
 export type PictureOptions = {
   /** contain: all of it, centred (default). cover: fills the box, the overflow cropped. */
   fit?: "contain" | "cover";
-  /** Turn the picture a quarter when its orientation differs from the box's (bigger on paper). */
-  turn?: boolean;
+  /**
+   * Quarter turns clockwise (0–3), or "auto": a quarter when the picture's orientation differs
+   * from the box's (bigger on paper).
+   */
+  turn?: number | "auto";
   /** Corner radius of the box, mm (cover only: a contained picture has its own edges). */
   radius?: number;
   /** Rounded boxes (same frame) left blank, for something drawn on top, e.g. an ID tag. */
@@ -279,9 +282,13 @@ export class LabelCanvas {
 
   private dither({ img, box, style, m, opts }: Picture): Dots {
     const k = this.k;
-    const turn = !!opts.turn && img.width !== img.height && img.width > img.height !== box.w > box.h;
+    const quarters =
+      opts.turn === "auto"
+        ? Number(img.width !== img.height && img.width > img.height !== box.w > box.h)
+        : (((opts.turn ?? 0) % 4) + 4) % 4;
+    const sideways = quarters % 2 === 1;
     // The picture's size as it will stand on the label.
-    const [iw, ih] = turn ? [img.height, img.width] : [img.width, img.height];
+    const [iw, ih] = sideways ? [img.height, img.width] : [img.width, img.height];
     const cover = opts.fit === "cover";
     const scale = (cover ? Math.max : Math.min)(box.w / iw, box.h / ih);
     const fw = cover ? box.w : iw * scale;
@@ -298,8 +305,8 @@ export class LabelCanvas {
     const dw = iw * scale * k;
     const dh = ih * scale * k;
     ctx.translate(pw / 2, ph / 2);
-    if (turn) ctx.rotate(Math.PI / 2);
-    const [sw, sh] = turn ? [dh, dw] : [dw, dh];
+    ctx.rotate((quarters * Math.PI) / 2);
+    const [sw, sh] = sideways ? [dh, dw] : [dw, dh];
     ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh);
     const dots = toInk(grayOfRgba(ctx.getImageData(0, 0, pw, ph).data, pw, ph), style);
     const outline = cover && opts.radius ? { x: fx, y: fy, w: fw, h: fh, r: opts.radius } : null;

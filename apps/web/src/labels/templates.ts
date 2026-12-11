@@ -58,6 +58,22 @@ const STYLE_CHOICES: Choice[] = PICTURE_STYLES.map((s) => ({
 }));
 
 /** Cable picture: the photo in one of the styles, or the thing's icon drawn as it is. */
+/** How the picture stands on the label; "auto" turns it a quarter when that makes it bigger. */
+const turnOption = (fallback: string): TemplateOption => ({
+  key: "turn",
+  label: "Turn picture",
+  kind: "choice",
+  choices: [
+    { value: "auto", label: "Auto" },
+    { value: "0", label: "As taken" },
+    { value: "1", label: "↻ 90°" },
+    { value: "2", label: "180°" },
+    { value: "3", label: "↺ 90°" },
+  ],
+  default: fallback,
+});
+const turnOf = (o: Options): number | "auto" => (o.turn === "auto" ? "auto" : Number(o.turn) || 0);
+
 const CABLE_PICTURE_CHOICES: Choice[] = [...STYLE_CHOICES, { value: "icon", label: "Icon" }];
 
 /** Where QR links point: this Burrow's own address (so a dev print points at dev). */
@@ -132,7 +148,14 @@ const HALF_INSIDE: Box = { x: 3.6, y: 2.6, w: 22.8, h: 10.8 };
  * A picture filling `box` with the ID on a blank rounded tag in its bottom-right corner, the
  * picture kept off the tag and a little round it.
  */
-function pictureWithId(l: LabelCanvas, pic: HTMLImageElement, box: Box, id: string, style: PictureStyle) {
+function pictureWithId(
+  l: LabelCanvas,
+  pic: HTMLImageElement,
+  box: Box,
+  id: string,
+  style: PictureStyle,
+  turn: number | "auto",
+) {
   const size = 1.7;
   const pad = 0.6;
   const w = l.measure(id, size, "mono", 500) + 2 * pad;
@@ -140,7 +163,7 @@ function pictureWithId(l: LabelCanvas, pic: HTMLImageElement, box: Box, id: stri
   const tag = { x: box.x + box.w - w, y: box.y + box.h - h, w, h };
   l.picture(pic, box, style, {
     fit: "cover",
-    turn: true,
+    turn,
     radius: 1,
     holes: [{ x: tag.x - 0.5, y: tag.y - 0.5, w: w + 1, h: h + 1, r: h / 2 + 0.5 }],
   });
@@ -212,6 +235,7 @@ const cablePicture: Template = {
   perSticker: 1,
   options: [
     { key: "style", label: "Picture", kind: "choice", choices: CABLE_PICTURE_CHOICES, default: "dither" },
+    turnOption("auto"),
     CODE,
   ],
   pictures: (t, o) => [o.style === "icon" ? cableIcon(t) : null, cablePhoto(t)],
@@ -232,7 +256,7 @@ const cablePicture: Template = {
         inside = { ...box, h: id.y + id.h - box.y };
       } else halfFrame(l, t);
       if (icon) return iconWithId(l, icon, inside, t.id);
-      if (pic) return pictureWithId(l, pic, inside, t.id, style);
+      if (pic) return pictureWithId(l, pic, inside, t.id, style, turnOf(o));
       l.text(t.owner?.name ?? t.name, box, { max: 4.4, min: 1.6, maxLines: 4 });
       idTag(l, t.id, id);
     });
@@ -254,6 +278,7 @@ const nameFields: Template = {
       choices: [{ value: "none", label: "None" }, ...STYLE_CHOICES],
       default: "none",
     },
+    turnOption("0"),
     CODE,
   ],
   pictures: (t, o) => (o.picture === "none" ? [] : [t.picture]),
@@ -276,7 +301,9 @@ const nameFields: Template = {
     }
     const pic = o.picture !== "none" && t.picture ? img.get(t.picture) : undefined;
     if (pic) {
-      l.picture(pic, { x: box.x, y: box.y, w: 15, h: box.h }, o.picture as PictureStyle);
+      l.picture(pic, { x: box.x, y: box.y, w: 15, h: box.h }, o.picture as PictureStyle, {
+        turn: turnOf(o),
+      });
       box = { ...box, x: box.x + 16.2, w: box.w - 16.2 };
     }
     const keys = (o.fields ?? "").split(",").filter(Boolean);
